@@ -17,6 +17,8 @@ Play it at [rohittp.com/catchup](https://rohittp.com/catchup/).
 | Arrow Heights | Nobody can go against a one-way arrow |
 | Metro Central | Go in at one station, come out at the other |
 
+Each item gets an animated intro the first time a player meets it, in any mode.
+
 There are 60 cases in six districts. **Night shift** opens after case 10: it is endless, gets harder with each arrest and eases off after an escape.
 
 On a keyboard: arrow keys or WASD to move, space to switch cops, Z to undo, H for a tip, Escape to pause.

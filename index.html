@@ -58,10 +58,10 @@ body>section{position:fixed;inset:0;margin:auto;max-width:520px;height:100dvh;di
       </g>
     </g>
   </svg>
-  <nav style="background:var(--ink);padding:18px 18px calc(18px + env(safe-area-inset-bottom));display:grid;gap:14px;grid-template-columns:1fr 1fr 60px" id="menu">
+  <nav style="background:var(--ink);padding:18px 18px calc(18px + env(safe-area-inset-bottom));display:grid;gap:14px;grid-template-columns:1fr 1.25fr 60px" id="menu">
     <button id="go" style="grid-column:1/-1;min-height:70px;font-size:30px;background:var(--sun);border-color:var(--paper);box-shadow:0 5px 0 #8a7300">Play</button>
     <button id="toMap">Cases</button>
-    <button id="toNight">Night shift</button>
+    <button id="toNight" class="locked"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><rect x="5" y="11" width="14" height="9" rx="2" fill="currentColor"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>Night shift</span><small>Opens after case 10</small></button>
     <button id="toSet" aria-label="Settings" style="padding:0"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" style="vertical-align:middle"><path d="M4 7h8M18 7h2M4 17h2M12 17h8"/><circle cx="15" cy="7" r="3"/><circle cx="9" cy="17" r="3"/></svg></button>
   </nav>
 </section>
@@ -70,6 +70,8 @@ body>section{position:fixed;inset:0;margin:auto;max-width:520px;height:100dvh;di
 body:not([data-screen=home])>section:first-of-type,body:not([data-screen=map])>#map,body:not([data-screen=play])>#play{display:none}
 @keyframes bob{50%{translate:0 -9px;rotate:-1.5deg}}
 #menu button{padding:0 6px}
+#menu .locked{background:#cdc4b4;line-height:1.1}
+#toNight span{white-space:nowrap;font-size:min(18px,4.6vw);display:flex;align-items:center;justify-content:center;gap:5px}#toNight svg{width:20px;height:20px;flex:none}#toNight small{font:700 12px/1.2 Rubik,sans-serif;display:block;margin-top:2px}
 .bob{animation:bob .42s ease-in-out infinite}.b2{animation-delay:-.1s}.b3{animation-delay:-.26s}
 .bar{display:flex;align-items:center;gap:12px;padding:calc(env(safe-area-inset-top) + 12px) 16px 10px}
 .bar>button{width:52px;padding:0;flex:none}
@@ -143,6 +145,10 @@ body:not([data-screen=home])>section:first-of-type,body:not([data-screen=map])>#
 #veil.on #card{transform:none}
 #card h2{font-size:38px;line-height:1}#card p{margin:0;font-size:17px;text-wrap:balance}
 #card canvas{width:170px;height:150px;margin:-4px auto -6px}
+#card canvas.wide{width:100%;max-width:400px;height:auto;aspect-ratio:990/540;margin:0 auto}
+#card .tag{justify-self:center;background:var(--ink);color:#fff;border-radius:99px;padding:4px 14px;font-weight:700;font-size:14px}
+.items{display:grid;gap:12px;text-align:left}.items>div{display:grid;grid-template-columns:56px 1fr;gap:12px;align-items:center}
+#card .items canvas{width:56px;height:56px;margin:0}#card .items p{font-size:15px}.items b{display:block;font-size:18px}
 #card .main{background:var(--sun);font-size:24px;min-height:64px}
 #card .two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 #card .stars{display:flex;justify-content:center;gap:8px}
@@ -155,8 +161,9 @@ body:not([data-screen=home])>section:first-of-type,body:not([data-screen=map])>#
 #card input:checked{background:var(--sun)}#card input:checked::after{left:31px}
 #card input:focus-visible{outline:4px solid var(--cop);outline-offset:3px}
 @media(min-width:700px){#veil{align-items:center}#card{border-bottom:4px solid var(--ink);border-radius:28px}}
-@media(max-height:640px){#card canvas{height:110px;width:125px}#card h2{font-size:30px}#coach{text-wrap:balance;min-height:36px;font-size:15px}.tools button{height:56px}.pick canvas{width:48px;height:48px}}
+@media(max-height:640px){#card canvas:not(.wide){height:110px;width:125px}#card h2{font-size:30px}#coach{text-wrap:balance;min-height:36px;font-size:15px}.tools button{height:56px}.pick canvas{width:48px;height:48px}}
 @media(orientation:landscape) and (max-height:520px){
+#card{padding:12px 20px;gap:8px}#card canvas.wide{max-width:225px}#card h2{font-size:26px}#card .main{min-height:52px}#card p{text-wrap:wrap}
 body>section{max-width:none}
 body[data-screen=play]>#play{display:grid;grid-template:auto auto 1fr/210px minmax(0,1fr) 180px}
 #play .bar{flex-wrap:wrap;padding-left:calc(16px + env(safe-area-inset-left))}#play .bar>div:nth-child(2){flex:1}#play #count{margin:0;flex:1 0 100%}

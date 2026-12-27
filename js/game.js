@@ -6,22 +6,26 @@ const HORIZON = 14; // how far ahead the solver looks; the cases were tuned with
 // CASES and NIGHT rows: seed, width, height, loops, prunes, donuts, cars, one-ways, metro, par, moves, thief skill %, practice-bot win %
 const DISTRICTS = [
   { name: 'Old Town', note: 'Learn the streets.', c: '#ffd91a', t: '#17130f', roof: '#ff8a3c', wall: '#c2551a', glass: '#ffe9b0', street: '#fffaf0', mark: '#e3d6bb', boss: 'Fingers Malone' },
-  { name: 'Donut Row', note: 'Cops can’t run past a donut.', c: '#ff8fc4', t: '#17130f', roof: '#8a5bff', wall: '#5a2fd0', glass: '#ffd91a', street: '#fffaf0', mark: '#ecd3dd', boss: 'The Sugar Cat',
-    title: 'Donuts!', text: 'No cop can run past a donut. They always stop on it, so use donuts to park where there’s no wall.', art: (g, s) => Art.donut(g, 0, 0, s * 1.4) },
-  { name: 'Harbour', note: 'Keep the thief off the getaway car.', c: '#35cbc0', t: '#17130f', roof: '#fff1d6', wall: '#c9a978', glass: '#2a7f9e', street: '#fffaf0', mark: '#cfe6df', boss: 'Captain Slip',
-    title: 'Getaway car!', text: 'If the thief gets a clear run to the car, the case is lost. A cop in the way blocks it.', art: (g, s, t) => Art.car(g, 0, 0, s * 1.3, t) },
-  { name: 'Arrow Heights', note: 'One-way streets bind everyone.', c: '#ff9340', t: '#17130f', roof: '#34a7ff', wall: '#1666b8', glass: '#fff3c4', street: '#fffaf0', mark: '#efdcc6', boss: 'Quickstep Quill',
-    title: 'One-way streets', text: 'Nobody can go against a blue arrow, and that includes the thief. A one-way can close a trap for you.', art: (g, s) => Art.arrow(g, 0, 0, s * 1.2, 1) },
-  { name: 'Metro Central', note: 'In at one station, out at the other.', c: '#a98bff', t: '#17130f', roof: '#ffd91a', wall: '#c79500', glass: '#fff', street: '#fffaf0', mark: '#ddd3f2', boss: 'Tunnel Tess',
-    title: 'The metro', text: 'Step into a station and you come out at the other one. An open station is an escape route, so watch both ends.', art: (g, s) => { Art.metro(g, -s * .6, 0, s); Art.metro(g, s * .6, 0, s); } },
+  { name: 'Donut Row', note: 'Cops can’t run past a donut.', c: '#ff8fc4', t: '#17130f', roof: '#8a5bff', wall: '#5a2fd0', glass: '#ffd91a', street: '#fffaf0', mark: '#ecd3dd', boss: 'The Sugar Cat' },
+  { name: 'Harbour', note: 'Keep the thief off the getaway car.', c: '#35cbc0', t: '#17130f', roof: '#fff1d6', wall: '#c9a978', glass: '#2a7f9e', street: '#fffaf0', mark: '#cfe6df', boss: 'Captain Slip' },
+  { name: 'Arrow Heights', note: 'One-way streets bind everyone.', c: '#ff9340', t: '#17130f', roof: '#34a7ff', wall: '#1666b8', glass: '#fff3c4', street: '#fffaf0', mark: '#efdcc6', boss: 'Quickstep Quill' },
+  { name: 'Metro Central', note: 'In at one station, out at the other.', c: '#a98bff', t: '#17130f', roof: '#ffd91a', wall: '#c79500', glass: '#fff', street: '#fffaf0', mark: '#ddd3f2', boss: 'Tunnel Tess' },
   { name: 'Blackout', note: 'Everything at once, and the sharpest thieves.', c: '#2b2350', t: '#fffaf0', roof: '#ff4f8b', wall: '#9c1f55', glass: '#ffd91a', street: '#cfc6e8', mark: '#a99fcc', boss: 'The Midnight Duchess',
     title: 'Blackout', text: 'The power is out and every trick is in play. These thieves nearly always find their best way out.', art: (g, s, t) => Art.thief(g, 0, 0, s * 1.6, 3, { t, look: [Math.sin(t * 2), 0] }) }
 ];
+// Everything that can turn up on a map. Each is introduced the first time a player meets it, in any mode.
+const ITEMS = {
+  donut: { title: 'Donut shop', on: L => L.stop.some(Boolean), text: 'Cops can’t resist a donut. They stop on it, even with no wall there. The thief runs straight past.' },
+  car: { title: 'Getaway car', on: L => L.exit.some(Boolean), text: 'If the thief has a clear run to the car, the case is lost. Put a cop in the way to block it.' },
+  arrow: { title: 'One-way street', on: L => L.way.some(w => w >= 0), text: 'Nobody can go against the arrow, cops or thief. Use it like a wall to trap the thief.' },
+  metro: { title: 'Metro station', on: L => L.metro.length > 0, text: 'Run into one station and you come out at the other. The thief can ride too, so watch both ends.' }
+};
+const itemsOn = L => Object.keys(ITEMS).filter(k => ITEMS[k].on(L));
 const RANKS = [[0, 'Rookie'], [15, 'Constable'], [40, 'Sergeant'], [75, 'Detective'], [110, 'Inspector'], [150, 'Chief'], [180, 'Legend']];
 
 // ---------- saved progress ----------
 const KEY = 'catchup.v1';
-let save = { stars: [], open: 0, best: 0, music: true, sfx: true, buzz: true };
+let save = { seen: [], stars: [], open: 0, best: 0, music: true, sfx: true, buzz: true };
 try { Object.assign(save, JSON.parse(localStorage.getItem(KEY)) || {}); } catch (e) { /* private mode */ }
 const store = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch (e) { /* private mode */ } };
 Sound.on.music = save.music; Sound.on.sfx = save.sfx;
@@ -48,9 +52,9 @@ function card(html, wire = {}, art, onClose) {
   cancelAnimationFrame(cardLoop);
   const cv = c.querySelector('canvas');
   if (cv && art) {
-    cv.width = 510; cv.height = 450; const g = cv.getContext('2d');
-    const draw = ms => { g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, 510, 450); g.translate(255, 240); art(g, 230, calm ? 0 : ms / 1000); if (!calm) cardLoop = requestAnimationFrame(draw); };
-    draw(0);
+    const [w, h] = art.wide ? [990, 540] : [510, 450]; cv.width = w; cv.height = h; cv.className = art.wide ? 'wide' : ''; const g = cv.getContext('2d');
+    const t0 = performance.now(), draw = ms => { g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, w, h); g.translate(w / 2, h * .53); art(g, art.wide ? 170 : 230, calm ? (art.wide ? 1.8 : 0) : (ms - t0) / 1000); if (!calm) cardLoop = requestAnimationFrame(draw); };
+    draw(t0);
   }
   (c.querySelector('.main') || c).focus({ preventScroll: true });
 }
@@ -75,13 +79,28 @@ function openMap() {
 $('districts').onclick = e => { const b = e.target.closest('button'); if (b) { Sound.wake(); Sound.play('tap'); startCase(+b.dataset.n); } };
 
 const RULES = `<p>You run two cops. Swipe, and the chosen cop runs that way until something stops them.</p><p>After each of your moves the thief runs in a straight line, as far as they like.</p><p>Block every way out before your moves run out.</p>`;
+function howTo(back) {
+  const met = Object.keys(ITEMS).filter(k => save.seen.includes(k));
+  card(`<h2>How to play</h2>${RULES}${met.length ? `<div class="items">${met.map(k => `<div><canvas width="132" height="132" data-k="${k}"></canvas><p><b>${ITEMS[k].title}</b>${ITEMS[k].text}</p></div>`).join('')}</div>` : ''}<button class="main" id="ok">Got it</button>`, { ok: back });
+  $('card').querySelectorAll('[data-k]').forEach(c => { const g = c.getContext('2d'); g.translate(66, 66); const k = c.dataset.k; k === 'arrow' ? Art.arrow(g, 0, 0, 120, 1) : Art[k](g, 0, 0, 120, 0); });
+}
+// Show an intro for every item on this map that the player has not met yet, then carry on.
+function introduce(then) {
+  const k = itemsOn(G.L).find(i => !save.seen.includes(i));
+  if (!k) return then();
+  G.busy = true;
+  const art = (g, s, t) => Art.demo(k, g, s, t); art.wide = true;
+  let armed = false; setTimeout(() => { armed = true; }, 700); // a stray second tap must not skip it
+  const next = () => { if (!armed) return; save.seen.push(k); store(); shut(); introduce(then); };
+  card(`<p class="tag">New on the map</p><h2>${ITEMS[k].title}</h2><canvas></canvas><p>${ITEMS[k].text}</p><button class="main" id="ok">Got it</button>`, { ok: next }, art);
+}
 function settings(back) {
   card(`<h2>Settings</h2><div><label>Music<input type="checkbox" id="sMusic" ${save.music ? 'checked' : ''}></label><label>Sound effects<input type="checkbox" id="sSfx" ${save.sfx ? 'checked' : ''}></label><label>Vibration<input type="checkbox" id="sBuzz" ${save.buzz ? 'checked' : ''}></label></div>
     <button class="main" id="ok">Done</button><div class="two"><button id="how">How to play</button><button id="wipe">Erase progress</button></div>`, {
     ok: () => { shut(); back(); },
-    how: () => card(`<h2>How to play</h2>${RULES}<button class="main" id="ok">Got it</button>`, { ok: () => settings(back) }),
+    how: () => howTo(() => settings(back)),
     wipe: () => card(`<h2>Erase progress?</h2><p>Every star and your Night shift record will be gone for good.</p><button class="main" id="no">Keep my progress</button><button id="yes">Erase it all</button>`, {
-      no: () => settings(back), yes: () => { Object.assign(save, { stars: [], open: 0, best: 0 }); store(); G = null; shut(); goHome(); }
+      no: () => settings(back), yes: () => { Object.assign(save, { seen: [], stars: [], open: 0, best: 0 }); store(); G = null; shut(); goHome(); }
     })
   }, null, back);
   $('sMusic').onchange = e => { save.music = Sound.on.music = e.target.checked; store(); };
@@ -90,6 +109,8 @@ function settings(back) {
 }
 function goHome() {
   G = null; Sound.music(false); show('home');
+  const shutNight = save.open < 10, nb = $('toNight');
+  nb.classList.toggle('locked', shutNight); nb.innerHTML = shutNight ? `<span>${LOCK}Night shift</span><small>Opens after case 10</small>` : 'Night shift';
   $('go').textContent = save.open ? (save.open > 59 ? 'Play' : `Play case ${save.open + 1}`) : 'Play';
 }
 $('go').onclick = () => { Sound.wake(); Sound.play('tap'); if (save.open > 59) openMap(); else startCase(save.open); };
@@ -98,7 +119,7 @@ $('mapBack').onclick = () => { Sound.play('tap'); goHome(); };
 $('toSet').onclick = () => { Sound.wake(); Sound.play('tap'); settings(() => {}); };
 $('toNight').onclick = () => {
   Sound.wake(); Sound.play('tap');
-  if (save.open < 10) return card(`<h2>Night shift</h2><canvas></canvas><p>An endless run of thieves that adapts to how well you play. Close the first 10 cases to join.</p><button class="main" id="ok">Got it</button>`, { ok: shut }, (g, s, t) => Art.thief(g, 0, 0, s * 1.6, 2, { t, look: [Math.sin(t), 0] }), () => {});
+  if (save.open < 10) return card(`<h2>Night shift is locked</h2><canvas></canvas><p>An endless run of thieves that adapts to how well you play. Close ${10 - save.open} more case${save.open === 9 ? '' : 's'} to join.</p><button class="main" id="ok">Got it</button>`, { ok: shut }, (g, s, t) => Art.thief(g, 0, 0, s * 1.6, 2, { t, look: [Math.sin(t), 0] }), () => {});
   card(`<h2>Night shift</h2><canvas></canvas><p>Every arrest brings a harder thief. Three escapes end your shift.</p><p><b>${save.best ? `Your record: ${save.best} arrest${save.best > 1 ? 's' : ''}` : 'No record yet'}</b></p><button class="main" id="ok">Start the shift</button><button id="no">Not now</button>`, { ok: () => { shut(); startNight(); }, no: shut }, (g, s, t) => { Art.cop(g, -s * .5, 0, s * 1.1, 0, { look: [1, 0] }); Art.thief(g, s * .5, 0, s * 1.1, 2, { t, fear: 1, look: [-1, 0] }); }, () => {});
 };
 
@@ -122,14 +143,16 @@ function layout() {
   const m = S * .4; town.width = (w * S + m * 2) * dpr; town.height = (h * S + m * 2) * dpr;
   const g = town.getContext('2d'); g.scale(dpr, dpr); g.translate(m, m); Art.city(g, G.L, S, G.look, G.spec[0]);
 }
-new ResizeObserver(layout).observe($('stage'));
+// Resizing clears the canvas, so repaint at once instead of showing an empty frame.
+new ResizeObserver(() => { layout(); if (G) frame(performance.now()); }).observe($('stage'));
 
 function startCase(n, assist = (fails[n] || 0) >= 2) {
   const d = Math.floor(n / 10), boss = n % 10 === 9, D = DISTRICTS[d];
   begin(CASES[n], { mode: 'case', n, d, boss, hat: boss ? d + 1 : 0, extra: assist ? 2 : 0 });
   $('ttl').textContent = boss ? D.boss : `Case ${n + 1}`; $('sub').textContent = boss ? 'Most wanted' : D.name;
   const first = !(save.stars[n] > 0) && !fails[n];
-  if (first && D.title && n % 10 === 0) { G.busy = true; card(`<canvas></canvas><h2>${D.title}</h2><p>${D.text}</p><button class="main" id="ok">Let’s go</button>`, { ok: () => { shut(); ready(); } }, D.art, ready); }
+  if (itemsOn(G.L).some(i => !save.seen.includes(i))) introduce(ready);
+  else if (first && D.title && n % 10 === 0) { G.busy = true; card(`<canvas></canvas><h2>${D.title}</h2><p>${D.text}</p><button class="main" id="ok">Let’s go</button>`, { ok: () => { shut(); ready(); } }, D.art, ready); }
   else if (first && boss) { G.busy = true; card(`<canvas></canvas><h2>${D.boss}</h2><p>Most wanted in ${D.name}. Smarter than the rest, and you have less room for mistakes.</p><button class="main" id="ok">Bring it on</button>`, { ok: () => { shut(); ready(); } }, (g, s, t) => Art.thief(g, 0, s * .1, s * 1.7, d + 1, { t, hop: Math.abs(Math.sin(t * 3)) * .04, look: [Math.sin(t * 1.5), 0] }), ready); }
   else ready();
 }
@@ -138,13 +161,15 @@ function startNight() { night = { got: 0, strikes: 0, aim: Math.max(76, 92 - sav
 function nextNight() {
   // Pick the case whose tested win rate is closest to where this player should be pushed.
   const breather = night.got && night.got % 5 === 4 ? 12 : 0, want = Math.max(34, Math.min(95, night.aim + breather));
+  // Never more than one unfamiliar item at a time.
+  const fresh = c => ['donut', 'car', 'arrow', 'metro'].filter((k, i) => c[5 + i] && !save.seen.includes(k)).length;
   let best = 0, score = 1e9;
-  NIGHT.forEach((c, i) => { const s = Math.abs(c[12] - want) + Math.random() * 5 + (night.seen.includes(i) ? 40 : 0); if (s < score) { score = s; best = i; } });
+  NIGHT.forEach((c, i) => { const s = Math.abs(c[12] - want) + Math.random() * 5 + (night.seen.includes(i) ? 40 : 0) + (fresh(c) > 1 ? 1000 : 0); if (s < score) { score = s; best = i; } });
   night.seen.push(best); if (night.seen.length > 45) night.seen.shift();
   begin(NIGHT[best], { mode: 'night', d: night.got % 2 ? 5 : Math.floor(night.got / 2) % 6, hat: night.got % 5 === 4 ? 2 : 0, extra: 0 });
   $('ttl').textContent = 'Night shift';
   $('sub').textContent = `${night.got} arrest${night.got === 1 ? '' : 's'}, ${3 - night.strikes} chance${night.strikes === 2 ? '' : 's'} left`;
-  ready();
+  introduce(ready);
 }
 function begin(row, o) {
   const spec = row.slice(0, 9), L = E.gen(spec), look = DISTRICTS[o.d];
@@ -167,14 +192,18 @@ function ready() {
   if (!G) return;
   G.busy = false; mood();
   if (G.extra) say('Backup is here: 2 extra moves');
-  if (G.mode === 'case' && G.n < 3) { G.wantCoach = true; coach(); }
+  if (G.mode === 'case' && COACH[G.n]) { G.wantCoach = true; coach(); }
 }
 // The first cases teach by doing, with a finger showing the way.
-const COACH = [['Swipe anywhere. The cop runs until a wall stops them.'], ['Tap the other cop to switch between them.', 'The thief moves each time you do. Red dots show where they can run.'], ['Close off every red dot to make the arrest.', 'Undo and tips are down here if you need them.']];
+const COACH = { 0: ['Swipe anywhere. The cop runs until a wall stops them.'], 1: ['Tap the other cop to switch between them.', 'The thief moves each time you do. Red dots show where they can run.'], 2: ['Close off every red dot to make the arrest.', 'Undo and tips are down here if you need them.'],
+  10: ['Run a cop onto the donut. They’ll stop there.', 'Parked with no wall in sight. Now close in.'],
+  20: ['The thief can reach the car! Put a cop in the way.', 'Blocked. Keep it that way while you close in.'],
+  30: ['The thief can’t go against an arrow. Trap them behind one.'],
+  40: ['Run a cop into the metro. They’ll pop out at the other station.', 'Now close in from both sides.'] };
 function coach() {
   if (!G || G.over) return;
   const lines = COACH[G.n]; $('coach').textContent = lines[Math.min(G.used, lines.length - 1)] || '';
-  if (G.S && G.n < 2 && G.used < (G.n ? 3 : 9)) { G.coach = E.bestCop(G.L, G.S, G.cops, G.thief); if (G.coach && (G.n === 0)) G.sel = G.coach.i; hud(); }
+  if (G.S && G.n !== 2 && G.used < (G.n === 1 ? 3 : 9)) { G.coach = E.bestCop(G.L, G.S, G.cops, G.thief); if (G.coach && (!G.n || G.n > 2)) G.sel = G.coach.i; hud(); }
   else G.coach = null;
 }
 
@@ -276,7 +305,7 @@ async function thiefTurn(me) {
   if (!E.copMoves(G.L, G.cops, G.thief).length) { say('Both cops are stuck'); G.busy = true; G.left--; G.used++; hud(); await wait(700); if (G?.id !== me) return; return G.left <= 0 ? lose('time') : thiefTurn(me); }
   if (G.queue) { const q = G.queue; G.queue = null; move(...q); }
 }
-function coach2() { if (G.mode === 'case' && G.n < 3) coach(); else $('coach').textContent = ''; }
+function coach2() { if (G.mode === 'case' && COACH[G.n]) coach(); else $('coach').textContent = ''; }
 
 async function win() {
   const me = G.id; G.over = true; G.fear = 1; G.used = G.budget - G.left; $('coach').textContent = '';
@@ -411,8 +440,9 @@ function frame(ms) {
   if (live) for (let d = 0; d < 4; d++) {
     const i = G.sel, to = E.slide(L, G.cops[i], d, G.cops[1 - i], G.thief); if (to < 0) continue;
     const path = steps(G.cops[i], d, [G.cops[1 - i], G.thief]), cut = path.slice(0, path.indexOf(to) + 1), x = cx(to) * u, y = cy(to) * u, hot = G.hint && G.hint.i === i && G.hint.d === d;
-    g.fillStyle = '#2160ff'; for (const p of cut.slice(0, -1)) { g.beginPath(); g.arc(cx(p) * u, cy(p) * u, u * .065, 0, 7); g.fill(); }
-    const r = u * (.27 + (hot ? .06 : .02) * Math.sin(t * 6)); g.beginPath(); g.arc(x, y, r, 0, 7); g.fillStyle = hot ? '#ffd91a' : '#2160ff55'; g.fill(); g.lineWidth = u * .06; g.strokeStyle = hot ? INK : '#2160ff'; g.stroke();
+    g.fillStyle = '#2160ff'; for (const p of cut.slice(0, -1)) if (!L.metro.includes(p)) { g.beginPath(); g.arc(cx(p) * u, cy(p) * u, u * .065, 0, 7); g.fill(); }
+    const r = u * (.27 + (hot ? .06 : .02) * Math.sin(t * 6)); const item = L.stop[to] || L.exit[to] || L.metro.includes(to); // keep items visible under the ring
+    g.beginPath(); g.arc(x, y, item ? u * .44 : r, 0, 7); g.fillStyle = hot ? '#ffd91a' : '#2160ff55'; if (!item) g.fill(); g.lineWidth = u * .06; g.strokeStyle = hot ? item ? '#ff3127' : INK : '#2160ff'; if (item) g.lineWidth = u * .08; g.stroke(); if (item) continue;
     g.save(); g.translate(x, y); g.rotate(d * Math.PI / 2); g.beginPath(); g.moveTo(-u * .1, u * .05); g.lineTo(0, -u * .07); g.lineTo(u * .1, u * .05); g.lineWidth = u * .07; g.lineCap = g.lineJoin = 'round'; g.stroke(); g.restore();
   }
   const near = G.look1.slice().sort((a, b) => Math.hypot(a.x - G.lookT.x, a.y - G.lookT.y) - Math.hypot(b.x - G.lookT.x, b.y - G.lookT.y))[0];
@@ -437,7 +467,7 @@ function frame(ms) {
   }
   const c = G.coach;
   if (c && live) { // the teaching finger
-    const a = G.cops[c.i], far = steps(a, c.d, [G.cops[1 - c.i], G.thief]), e = far[Math.min(far.length, 3) - 1] ?? c.to, k = calm ? .5 : (t * .75) % 1, m = Math.min(1, k * 1.5), swap = G.sel !== c.i;
+    const a = G.cops[c.i], far = steps(a, c.d, [G.cops[1 - c.i], G.thief]).filter(p => c.d % 2 ? cy(p) === cy(a) && (cx(p) - cx(a)) * E.DX[c.d] > 0 : cx(p) === cx(a) && (cy(p) - cy(a)) * E.DY[c.d] > 0), e = far[Math.min(far.length, 3) - 1] ?? c.to, k = calm ? .5 : (t * .75) % 1, m = Math.min(1, k * 1.5), swap = G.sel !== c.i;
     const x = (cx(a) + (swap ? 0 : (cx(e) - cx(a)) * m)) * u, y = (cy(a) + (swap ? 0 : (cy(e) - cy(a)) * m)) * u, r = u * (swap ? .3 - .07 * Math.sin(k * 6.3) : .24);
     g.globalAlpha = k > .8 && !swap ? (1 - k) * 5 : 1; g.beginPath(); g.arc(x, y, r, 0, 7); g.fillStyle = '#ffffffcc'; g.fill(); g.lineWidth = u * .07; g.strokeStyle = INK; g.stroke(); g.globalAlpha = 1;
   }

@@ -160,5 +160,33 @@ const Art = (() => {
       if (L.metro.includes(p)) metro(g, x, y, s);
     }
   }
-  return { cop, thief, donut, arrow, metro, car, city, star, disc, blob };
+  // Little looping scenes that show what an item does. Two streets, one above the other.
+  function demo(kind, g, s, t) {
+    const T = t % 3.4, go = (a, b) => Math.max(0, Math.min(1, (T - a) / (b - a))), ease = k => k * k * (3 - 2 * k), X = c => (c - 2) * s, top = -s * .72, low = s * .72;
+    const street = y => { blob(g, X(0) - s * .56, y - s * .56, s * 5.12, s * 1.12, s * .2, INK); blob(g, X(0) - s * .5, y - s * .5, s * 5, s, s * .15, '#fff'); g.strokeStyle = '#d9cfbd'; g.lineWidth = s * .05; g.setLineDash([s * .18, s * .18]); g.beginPath(); g.moveTo(X(0), y); g.lineTo(X(4), y); g.stroke(); g.setLineDash([]); };
+    const mark = (y, good) => { const k = go(1.7, 1.95); if (!k) return; g.save(); g.translate(X(4) + s * .5, y - s * .45); g.scale(k, k); disc(g, 0, 0, s * .27, good ? '#35b04a' : '#ff3127', s * .06); g.strokeStyle = '#fff'; g.lineWidth = s * .09; g.lineCap = g.lineJoin = 'round'; g.beginPath(); if (good) { g.moveTo(-s * .12, 0); g.lineTo(-s * .02, s * .1); g.lineTo(s * .13, -s * .1); } else { g.moveTo(-s * .1, -s * .1); g.lineTo(s * .1, s * .1); g.moveTo(s * .1, -s * .1); g.lineTo(-s * .1, s * .1); } g.stroke(); g.restore(); };
+    const runner = (k, extra) => ({ run: k > 0 && k < 1 ? k * 3 : null, dx: k > 0 && k < 1 ? 1 : 0, look: [1, 0], t, ...extra });
+    const end = go(1.7, 1.8), hop = end ? Math.abs(Math.sin(T * 8)) * .1 : 0;
+    street(top); street(low);
+    if (kind === 'donut') {
+      const a = ease(go(.4, 1.0)), b = ease(go(.4, 1.6));
+      donut(g, X(2), top, s); cop(g, X(2 * a), top, s, 0, runner(a, { hop })); cop(g, X(4 * b), low, s, 0, runner(b));
+    } else if (kind === 'car') {
+      const a = ease(go(.4, 1.2)), b = ease(go(.4, 1.0)), off = go(1.5, 2.6) ** 2 * 5 * s;
+      if (off < s * 1.5) { g.save(); g.beginPath(); g.rect(X(0) - s * .5, top - s, s * 5, s * 2); g.clip(); car(g, X(4) + off, top, s, t); g.restore(); }
+      if (a < 1) thief(g, X(3.6 * a), top, s, 0, runner(a));
+      mark(top, false);
+      car(g, X(4), low, s, t); cop(g, X(3), low, s, 0, { look: [-1, 0], hop }); thief(g, X(1.9 * b), low, s, 0, runner(b, { fear: b })); mark(low, true);
+    } else if (kind === 'arrow') {
+      const a = ease(go(.4, 1.5)), b = ease(go(.4, .9)) - ease(go(.95, 1.3)) * .25;
+      arrow(g, X(2), top, s, 1); cop(g, X(4 * a), top, s, 0, runner(a)); mark(top, true);
+      arrow(g, X(2), low, s, 3); thief(g, X(1.05 * Math.max(0, b)), low, s, 0, { look: [1, 0], t, fear: go(.9, 1) }); mark(low, false);
+    } else if (kind === 'metro') {
+      const a = ease(go(.4, 1.0)), b = ease(go(1.9, 2.4)), inn = go(1.0, 1.25), out = go(1.35, 1.6);
+      metro(g, X(3), top, s); metro(g, X(1), low, s);
+      if (inn < 1) cop(g, X(3 * a), top, s * (1 - inn), 0, runner(a));
+      if (out > 0) cop(g, X(1 + 3 * b), low, s * out, 0, runner(b, { hop: b ? 0 : hop }));
+    }
+  }
+  return { demo, cop, thief, donut, arrow, metro, car, city, star, disc, blob };
 })();

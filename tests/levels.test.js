@@ -33,5 +33,23 @@ check(CASES.length === 60, `expected 60 cases, found ${CASES.length}`);
   }
 });
 
+// The first case with each item must make the player use it on the opening move, or, for arrows, in the final trap.
+const best = (L, S) => {
+  const all = E.copMoves(L, L.cops, L.thief).map(m => { const c = L.cops.slice(); c[m.i] = m.to; return { m, v: E.val(S, 'T', c[0], c[1], L.thief) }; });
+  const v = Math.min(...all.map(x => x.v));
+  return all.filter(x => x.v === v).map(x => x.m);
+};
+const load = n => { const L = E.gen(CASES[n - 1].slice(0, 9)); return [L, E.solve(L, 14)]; };
+{ const [L, S] = load(11); check(best(L, S).every(m => L.stop[m.to]), 'case 11: the donut is not needed'); }
+{ const [L] = load(21); check(E.runs(L, L.thief, ...L.cops, []).some(p => L.exit[p]), 'case 21: the car is not under threat'); }
+{ const [L, S] = load(41); check(best(L, S).every(m => L.metro.includes(m.to)), 'case 41: the metro is not needed'); }
+{
+  const [L, S] = load(31), cops = L.cops.slice(), r = E.rng(1);
+  let thief = L.thief, last = thief;
+  while (thief >= 0) { const m = E.bestCop(L, S, cops, thief); if (!m) break; cops[m.i] = m.to; last = thief; thief = E.thiefMove(L, S, cops, thief, 1, r); }
+  const held = [0, 1, 2, 3].some(d => { const x = last % L.w + E.DX[d], y = (last / L.w | 0) + E.DY[d], p = y * L.w + x; return x >= 0 && y >= 0 && x < L.w && y < L.h && L.open[p] && !cops.includes(p) && L.nb[last * 4 + d] < 0; });
+  check(thief < 0 && held, 'case 31: the arrow does not hold the thief');
+}
+
 console.log(`${CASES.length + NIGHT.length} maps, ${games} games, ${failures.length} failures`);
 if (failures.length) { console.error(failures.slice(0, 20).join('\n')); process.exit(1); }
