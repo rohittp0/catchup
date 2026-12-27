@@ -19,9 +19,21 @@ Play it at [rohittp.com/catchup](https://rohittp.com/catchup/).
 
 Each item gets an animated intro the first time a player meets it, in any mode.
 
-There are 60 cases in six districts. **Night shift** opens after case 10: it is endless, gets harder with each arrest and eases off after an escape.
+There are 60 cases in six districts. Every tenth is a boss, who slips the cuffs once and has to be caught twice. Losing in round two restarts round two, not the whole case.
 
-On a keyboard: arrow keys or WASD to move, space to switch cops, Z to undo, H for a tip, Escape to pause.
+## Difficulty
+
+Each district climbs in waves: a gentle first case, two harder peaks with an easier case after each, then a boss. The next district starts gently again. After two failed tries a case gives extra moves.
+
+The levels are tuned with three simulated players who look one, two and three moves ahead. On a boss, playing the obvious move each time should usually fail, and planning ahead should win about half the time or a little less.
+
+## Night shift
+
+It opens after case 10 and is endless. It gets harder with each arrest and eases off after an escape.
+
+## Keyboard
+
+Arrow keys or WASD to move, space to switch cops, Z to undo, H for a tip, Escape to pause.
 
 ## Code
 
@@ -35,7 +47,7 @@ Plain HTML, CSS and JavaScript with no build step. Serve the folder with any sta
 | `js/sound.js` | Music and effects, made with Web Audio |
 | `js/game.js` | Screens, input, animation and saved progress |
 
-Each row in `levels.js` is `seed, width, height, loops, prunes, donuts, cars, one-ways, metro, best moves, moves allowed, thief skill %, practice-bot win %`. The win rates come from a simulated player, not from real ones.
+Each row in `levels.js` is `seed, width, height, loops, prunes, donuts, cars, one-ways, metro, best moves, moves allowed, thief skill %, simulated win %`. The win rates come from simulated players, not from real ones.
 
 Progress is saved in the browser's local storage.
 
