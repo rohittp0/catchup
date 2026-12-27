@@ -5,12 +5,12 @@ const HORIZON = 14; // how far ahead the solver looks; the cases were tuned with
 // ---------- the campaign ----------
 // CASES and NIGHT rows: seed, width, height, loops, prunes, donuts, cars, one-ways, metro, par, moves, thief skill %, practice-bot win %
 const DISTRICTS = [
-  { name: 'Old Town', note: 'Learn the streets.', c: '#ffd91a', t: '#17130f', roof: '#ff8a3c', wall: '#c2551a', glass: '#ffe9b0', street: '#fffaf0', mark: '#e3d6bb', boss: 'Fingers Malone' },
-  { name: 'Donut Row', note: 'Cops can’t run past a donut.', c: '#ff8fc4', t: '#17130f', roof: '#8a5bff', wall: '#5a2fd0', glass: '#ffd91a', street: '#fffaf0', mark: '#ecd3dd', boss: 'The Sugar Cat' },
-  { name: 'Harbour', note: 'Keep the thief off the getaway car.', c: '#35cbc0', t: '#17130f', roof: '#fff1d6', wall: '#c9a978', glass: '#2a7f9e', street: '#fffaf0', mark: '#cfe6df', boss: 'Captain Slip' },
-  { name: 'Arrow Heights', note: 'One-way streets bind everyone.', c: '#ff9340', t: '#17130f', roof: '#34a7ff', wall: '#1666b8', glass: '#fff3c4', street: '#fffaf0', mark: '#efdcc6', boss: 'Quickstep Quill' },
-  { name: 'Metro Central', note: 'In at one station, out at the other.', c: '#a98bff', t: '#17130f', roof: '#ffd91a', wall: '#c79500', glass: '#fff', street: '#fffaf0', mark: '#ddd3f2', boss: 'Tunnel Tess' },
-  { name: 'Blackout', note: 'Everything at once, and the sharpest thieves.', c: '#2b2350', t: '#fffaf0', roof: '#ff4f8b', wall: '#9c1f55', glass: '#ffd91a', street: '#cfc6e8', mark: '#a99fcc', boss: 'The Midnight Duchess',
+  { name: 'Old Town', note: 'Learn the streets.', c: '#ffd91a', t: '#17130f', roof: '#ff8a3c', wall: '#c2551a', glass: '#ffe9b0', street: '#fffaf0', mark: '#e3d6bb', boss: 'Fingers Malone', power: 'Skeleton key', how: 'unlock the cuffs and two closed buildings. Round two has new streets to hide in.', now: 'New streets are open!' },
+  { name: 'Donut Row', note: 'Cops can’t run past a donut.', c: '#ff8fc4', t: '#17130f', roof: '#8a5bff', wall: '#5a2fd0', glass: '#ffd91a', street: '#fffaf0', mark: '#ecd3dd', boss: 'The Sugar Cat', power: 'Donut storm', how: 'wriggle free and throw two more donuts. Your cops will have to stop at those too.', now: 'Two more donuts!' },
+  { name: 'Harbour', note: 'Keep the thief off the getaway car.', c: '#35cbc0', t: '#17130f', roof: '#fff1d6', wall: '#c9a978', glass: '#2a7f9e', street: '#fffaf0', mark: '#cfe6df', boss: 'Captain Slip', power: 'Harbour mist', how: 'vanish in the mist and pop up somewhere else. The getaway car is still waiting.', now: 'Captain Slip is over here!' },
+  { name: 'Arrow Heights', note: 'One-way streets bind everyone.', c: '#ff9340', t: '#17130f', roof: '#34a7ff', wall: '#1666b8', glass: '#fff3c4', street: '#fffaf0', mark: '#efdcc6', boss: 'Quickstep Quill', power: 'Turned signs', how: 'break away and turn every one-way street around.', now: 'Every arrow has turned!' },
+  { name: 'Metro Central', note: 'In at one station, out at the other.', c: '#a98bff', t: '#17130f', roof: '#ffd91a', wall: '#c79500', glass: '#fff', street: '#fffaf0', mark: '#ddd3f2', boss: 'Tunnel Tess', power: 'Secret tunnel', how: 'dive into a secret tunnel, and both metro stations move.', now: 'The stations have moved!' },
+  { name: 'Blackout', note: 'Everything at once, and the sharpest thieves.', c: '#2b2350', t: '#fffaf0', roof: '#ff4f8b', wall: '#9c1f55', glass: '#ffd91a', street: '#cfc6e8', mark: '#a99fcc', boss: 'The Midnight Duchess', power: 'Lights out', how: 'cut the power and run. You’ll only see the streets near your cops, and a pair of eyes.', now: 'Follow the eyes!',
     title: 'Blackout', text: 'The power is out and every trick is in play. These thieves nearly always find their best way out.', art: (g, s, t) => Art.thief(g, 0, 0, s * 1.6, 3, { t, look: [Math.sin(t * 2), 0] }) }
 ];
 // Everything that can turn up on a map. Each is introduced the first time a player meets it, in any mode.
@@ -34,14 +34,15 @@ const buzz = p => { if (save.buzz && navigator.vibrate) try { navigator.vibrate(
 // ---------- the solver runs beside the game so that nothing stutters ----------
 let worker = null, jobs = 0; const waiting = new Map();
 try {
-  worker = new Worker(URL.createObjectURL(new Blob([`${Engine};const E=Engine();onmessage=e=>{const S=E.solve(E.gen(e.data.spec),e.data.max);postMessage({n:e.data.n,S},[S.C.buffer,S.T.buffer])}`], { type: 'text/javascript' })));
+  worker = new Worker(URL.createObjectURL(new Blob([`${Engine};const E=Engine();onmessage=e=>{const L=E.gen(e.data.spec),S=E.solve(e.data.twist?E.twist(L,e.data.twist):L,e.data.max);postMessage({n:e.data.n,S},[S.C.buffer,S.T.buffer])}`], { type: 'text/javascript' })));
   worker.onmessage = e => { waiting.get(e.data.n)?.(e.data.S); waiting.delete(e.data.n); };
   worker.onerror = () => { worker = null; for (const [, f] of waiting) f(null); waiting.clear(); };
 } catch (e) { worker = null; }
-const solveCase = spec => new Promise(done => {
-  if (!worker) return setTimeout(() => done(E.solve(E.gen(spec), HORIZON)), 60);
-  const n = ++jobs; waiting.set(n, done); worker.postMessage({ n, spec, max: HORIZON });
-}).then(S => S || E.solve(E.gen(spec), HORIZON));
+const mapOf = (spec, twist) => { const L = E.gen(spec); return twist ? E.twist(L, twist) : L; };
+const solveCase = (spec, twist) => new Promise(done => {
+  if (!worker) return setTimeout(() => done(E.solve(mapOf(spec, twist), HORIZON)), 60);
+  const n = ++jobs; waiting.set(n, done); worker.postMessage({ n, spec, twist, max: HORIZON });
+}).then(S => S || E.solve(mapOf(spec, twist), HORIZON));
 
 // ---------- screens and cards ----------
 const show = name => { document.body.dataset.screen = name; if (name !== 'play') { document.body.style.setProperty('--ground', DISTRICTS[0].c); document.body.style.setProperty('--on', INK); } };
@@ -52,7 +53,7 @@ function card(html, wire = {}, art, onClose) {
   cancelAnimationFrame(cardLoop);
   const cv = c.querySelector('canvas');
   if (cv && art) {
-    const [w, h] = art.wide ? [990, 540] : [510, 450]; cv.width = w; cv.height = h; cv.className = art.wide ? 'wide' : ''; const g = cv.getContext('2d');
+    const [w, h] = art.wide ? [990, art.slim ? 390 : 540] : [510, 450]; cv.width = w; cv.height = h; cv.className = art.wide ? art.slim ? 'wide slim' : 'wide' : ''; const g = cv.getContext('2d');
     const t0 = performance.now(), draw = ms => { g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, w, h); g.translate(w / 2, h * .53); art(g, art.wide ? 170 : 230, calm ? (art.wide ? 1.8 : 0) : (ms - t0) / 1000); if (!calm) cardLoop = requestAnimationFrame(draw); };
     draw(t0);
   }
@@ -157,12 +158,21 @@ const help = n => (fails[n] >= 2 ? 2 : 0) + (fails[n] >= 4 ? 1 : 0); // backup g
 function startCase(n, extra = help(n), resume = null) {
   const d = Math.floor(n / 10), boss = n % 10 === 9, D = DISTRICTS[d];
   begin(CASES[n], { mode: 'case', n, d, boss, hat: boss ? d + 1 : 0, extra, resume });
-  $('ttl').textContent = boss ? D.boss : `Case ${n + 1}`; $('sub').textContent = resume ? 'Round two' : boss ? 'Most wanted' : D.name;
-  const first = !(save.stars[n] > 0) && !fails[n] && !resume;
-  if (itemsOn(G.L).some(i => !save.seen.includes(i))) introduce(ready);
+  $('ttl').textContent = boss ? D.boss : `Case ${n + 1}`; $('sub').textContent = boss ? powerLine(D, resume) : D.name;
+  const first = !(save.stars[n] > 0) && !fails[n] && !resume, meet = !resume && (first || !save.seen.includes('boss' + d));
+  if (itemsOn(G.L).some(i => !save.seen.includes(i))) introduce(boss && meet ? () => meetBoss(D, n) : ready);
   else if (first && D.title && n % 10 === 0) { G.busy = true; card(`<canvas></canvas><h2>${D.title}</h2><p>${D.text}</p><button class="main" id="ok">Let’s go</button>`, { ok: () => { shut(); ready(); } }, D.art, ready); }
-  else if (first && boss) { G.busy = true; card(`<canvas></canvas><h2>${D.boss}</h2><p>Most wanted in ${D.name}, and known to slip out of handcuffs. You’ll have to catch them twice.</p><button class="main" id="ok">Bring it on</button>`, { ok: () => { shut(); ready(); } }, (g, s, t) => Art.thief(g, 0, s * .1, s * 1.7, d + 1, { t, hop: Math.abs(Math.sin(t * 3)) * .04, look: [Math.sin(t * 1.5), 0] }), ready); }
+  else if (boss && meet) meetBoss(D, n);
   else ready();
+}
+const powerLine = (D, used) => used ? `${D.power} used` : `Superpower: ${D.power}`;
+// Before a boss case, show the escape that is coming so that nobody is caught out by it.
+function meetBoss(D, n) {
+  G.busy = true;
+  const art = (g, s, t) => Art.escape(g, s, t, G.hat, G.d, D); art.wide = art.slim = true;
+  let armed = false; setTimeout(() => { armed = true; }, 700);
+  card(`<p class="tag">Superpower: ${D.power}</p><h2>${D.boss}</h2><canvas></canvas><p>The first time you catch them, they ${D.how}</p><p><b>Catch them twice to close the case.</b></p><button class="main" id="ok">Bring it on</button>`,
+    { ok: () => { if (!armed) return; const k = 'boss' + (n - 9) / 10; if (!save.seen.includes(k)) save.seen.push(k); store(); shut(); ready(); } }, art);
 }
 let night = null;
 function startNight() { night = { got: 0, strikes: 0, aim: Math.max(76, 92 - save.best), seen: [] }; nextNight(); }
@@ -188,13 +198,16 @@ function begin(row, o) {
     cops: L.cops.slice(), thief: L.thief, sel: 0, hist: [], undos: 2, tips: 1, busy: true, over: false, S: null, hint: null, coach: null, cuffed: false, cheer: false, gone: false,
     rnd: E.rng(spec[0] + (fails[o.n] || 0) * 97 + (o.mode === 'night' ? Date.now() & 1023 : 0)), t0: performance.now(), routes: 4, queue: null, used: 0, round: 1, whole: true
   };
-  if (o.resume) enterRound2(o.resume, true);
+  const trick = o.boss ? BOSSES[o.d][3] : null;
+  if (trick) G.L2 = E.twist(L, trick);
+  if (o.resume) { enterRound2(o.resume, true); G.dark = trick.dark ? 1 : 0; }
   G.look1 = [0, 1].map(i => ({ x: cx(G.cops[i]), y: cy(G.cops[i]), dx: 0 })); G.lookT = { x: cx(G.thief), y: cy(G.thief), dx: 0 };
   cam.z = 1; cam.x = cam.y = cam.shake = 0; bits.length = 0;
   document.body.style.setProperty('--ground', look.c); document.body.style.setProperty('--on', look.t);
-  show('play'); layout(); hud(); $('coach').textContent = ''; $('say').className = ''; $('siren').className = '';
+  show('play'); layout(); hud(); $('coach').textContent = ''; $('say').className = ''; $('power').className = ''; $('siren').className = '';
   Sound.heat(.1); Sound.music(true);
-  const id = G.id; G.solving = solveCase(spec).then(S => { if (G && G.id === id) { G.S = S; if (G.wantCoach) coach(); } return S; });
+  const id = G.id; if (trick) G.solving2 = solveCase(spec, trick).then(S => { if (G && G.id === id) { G.S2 = S; if (G.round === 2) G.S = S; } return S; });
+  G.solving = (o.resume ? G.solving2 : solveCase(spec)).then(S => { if (G && G.id === id) { if (G.round === 1 || o.resume) G.S = S; if (G.wantCoach) coach(); } return S; });
   requestAnimationFrame(frame);
 }
 function ready() {
@@ -216,25 +229,41 @@ function coach() {
   else G.coach = null;
 }
 
-// Bosses take two arrests. In round two they always find their best way out, and the moves are counted from the solver,
+// Bosses take two arrests. Their superpower changes the map in between. In round two they always find their best way out, and the moves are counted from the solver,
 // so it can always be won.
 function enterRound2(at, again) {
-  G.round = 2; G.whole = !again; G.cops = at.cops.slice(); G.thief = at.thief; G.par = at.need; G.base = at.need + BOSSES[G.d][2];
+  G.round = 2; G.whole = !again; G.L = G.L2; G.S = G.S2 || null; G.cops = at.cops.slice(); G.thief = at.thief; G.par = at.need; G.base = at.need + BOSSES[G.d][2];
   G.budget = G.left = G.base + G.extra; G.s3 = G.par + 1; G.s2 = G.base - 1; G.used = 0; G.hist = []; G.undos = 2; G.tips = 1; G.q = 1; G.hint = G.queue = null;
 }
 async function slip(me) {
-  const at = E.secondWind(G.L, G.S, G.cops, BOSSES[G.d][0], BOSSES[G.d][1]);
-  const v = G.lookT, z = { ...cam };
-  await wait(450); if (G?.id !== me) return;
-  say(`${G.look.boss} slipped the cuffs!`, true); Sound.play('undo'); buzz([20, 40, 20]); G.cuffed = false; puff(v.x, v.y, 16);
-  await tween(260, k => { v.size = 1 - k; }); if (G?.id !== me) return;
-  round2[G.n] = at; enterRound2(at);
-  const from = G.look1.map(c => ({ ...c })); // the cops only move if everyone went back to the start
-  v.x = cx(G.thief); v.y = cy(G.thief);
-  await tween(420, k => { cam.z = z.z + (1 - z.z) * k; cam.x = z.x * (1 - k); cam.y = z.y * (1 - k); G.look1.forEach((c, i) => { c.x = from[i].x + (cx(G.cops[i]) - from[i].x) * k; c.y = from[i].y + (cy(G.cops[i]) - from[i].y) * k; }); }); if (G?.id !== me) return;
-  puff(v.x, v.y, 16); Sound.play('metro'); await tween(240, k => { v.size = k; }); v.size = 1; if (G?.id !== me) return;
-  G.over = G.busy = false; $('pips').dataset.id = ''; $('sub').textContent = 'Round two'; Sound.music(true); mood(); hud();
-  say(`Round two: ${G.left} moves`, true); Sound.play('warn');
+  await G.solving2; if (G?.id !== me) return;
+  const at = E.secondWind(G.L2, G.S2, G.cops, BOSSES[G.d][0], BOSSES[G.d][1], G.thief), D = G.look, gone = () => G?.id !== me;
+  const v = G.lookT, z = { ...cam }, back = at.cops.some((c, i) => c !== G.cops[i]); // the escape can knock the cops back
+  await wait(350); if (gone()) return;
+  // Name the superpower while the thief is still in cuffs, then show it happen.
+  $('say').className = ''; const pc = $('power').firstElementChild.getContext('2d'); pc.setTransform(1, 0, 0, 1, 0, 0); pc.clearRect(0, 0, 216, 216); Art.thief(pc, 108, 132, 176, G.hat, { look: [1, 0] });
+  $('powerName').textContent = D.power + '!'; $('powerWho').textContent = `${D.boss} uses their superpower`;
+  $('power').className = 'on'; Sound.play('power'); buzz([20, 40, 20, 40, 60]);
+  await new Promise(r => setTimeout(r, 1500)); if (gone()) return;
+  $('power').className = ''; const was = G.L, trick = BOSSES[G.d][3], mist = G.d === 2 || !!trick.metro; // these two vanish, the others run for it
+  const x0 = v.x, y0 = v.y, x1 = cx(at.thief), y1 = cy(at.thief);
+  await tween(300, k => { cam.z = z.z + (1 - z.z) * k; cam.x = z.x * (1 - k); cam.y = z.y * (1 - k); }); if (gone()) return;
+  G.cuffed = false; round2[G.n] = at; enterRound2(at); layout(); G.frame = 0; frame(performance.now());
+  // Everything the superpower touched gets a puff and a ring, so the new map is easy to read.
+  G.changed = [...(trick.open || []), ...(trick.stop || []), ...(trick.metro || []), ...(trick.flip ? [...was.way.keys()].filter(p => was.way[p] >= 0) : [])]; G.changedAt = performance.now();
+  Sound.play('poof'); G.changed.forEach(p => puff(cx(p), cy(p), 8)); if (mist) smoke(x0, y0);
+  if (G.changed.length || trick.dark) { say(D.now, true); await tween(mist ? 260 : 900, k => { if (mist) v.size = 1 - k; if (trick.dark) G.dark = k; }); }
+  else await tween(260, k => { v.size = 1 - k; });
+  if (gone()) return;
+  const from = G.look1.map(c => ({ ...c })); if (!mist) Sound.play('dash', 6);
+  G.trail = { x0, y0, x1, y1, k: 0 };
+  await tween(850, k => { const e = k * k * (3 - 2 * k); G.trail.k = e; if (!mist) { v.x = x0 + (x1 - x0) * e; v.y = y0 + (y1 - y0) * e - Math.sin(e * Math.PI) * .5; v.dx = Math.sign(x1 - x0); v.run = k * 6; } G.look1.forEach((o, i) => { o.x = from[i].x + (cx(G.cops[i]) - from[i].x) * e; o.y = from[i].y + (cy(G.cops[i]) - from[i].y) * e; }); }); if (gone()) return;
+  v.x = x1; v.y = y1; v.dx = 0; v.run = null; G.mark = performance.now(); if (mist) { smoke(x1, y1); Sound.play('metro'); await tween(260, k => { v.size = k; }); v.size = 1; if (gone()) return; }
+  G.taunt = true; G.changedAt = performance.now(); $('sub').textContent = powerLine(D, true); $('pips').dataset.id = ''; hud();
+  say(D.now, true);
+  await new Promise(r => setTimeout(r, 1000)); if (gone()) return;
+  G.taunt = false; G.trail = null; G.over = G.busy = false; Sound.music(true); mood(); hud();
+  say(`${back ? 'Cops knocked back!' : 'Catch them again:'} ${G.left} moves`, true, 2600); Sound.play('warn');
 }
 
 function hud() {
@@ -254,7 +283,7 @@ function hud() {
   $('tip').lastChild.textContent = G.tips; $('tip').disabled = !G.tips;
 }
 let sayT = 0;
-function say(text, hot) { const e = $('say'); e.textContent = text; e.className = 'on' + (hot ? ' hot' : ''); clearTimeout(sayT); sayT = setTimeout(() => { e.className = ''; }, 1700); }
+function say(text, hot, ms = 1700) { const e = $('say'); e.textContent = text; e.className = 'on' + (hot ? ' hot' : ''); clearTimeout(sayT); sayT = setTimeout(() => { e.className = ''; }, ms); }
 
 // How tense things are: drives the music, the thief's face and the callouts.
 function mood() {
@@ -302,6 +331,7 @@ async function travel(v, path, d, fast) {
 }
 const settle = v => tween(170, k => { v.squash = Math.sin(k * Math.PI) * .2; }).then(() => { v.squash = 0; });
 const puff = (x, y, n) => { if (!calm) for (let i = 0; i < n; i++) bits.push({ x, y, vx: (Math.random() - .5) * 1.4, vy: -Math.random() * .7, r: .06 + Math.random() * .07, a: 1, c: '#fff', dust: 1 }); };
+const smoke = (x, y) => { if (!calm) for (let i = 0; i < 34; i++) { const a = Math.random() * 6.3, v = Math.random() * 1.5; bits.push({ x: x + Math.cos(a) * .15, y: y + Math.sin(a) * .15, vx: Math.cos(a) * v, vy: Math.sin(a) * v - .4, r: .12 + Math.random() * .16, a: 1, c: ['#fff', '#d9cff5', '#a98bff'][i % 3], dust: 1, slow: 1 }); } };
 function confetti(x, y) { if (!calm) for (let i = 0; i < 90; i++) { const a = Math.random() * 6.3, v = 2 + Math.random() * 7; bits.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 4, r: .07 + Math.random() * .09, a: 1.6, c: ['#ffd91a', '#2160ff', '#ff3127', '#fffaf0', '#35b04a'][i % 5], w: Math.random() * 9 }); } }
 
 async function move(i, d) {
@@ -345,7 +375,7 @@ async function win() {
   await wait(260); if (G?.id !== me) return;
   G.cuffed = true; cam.shake = calm ? 0 : .14; say('Busted!');
   await wait(330); if (G?.id !== me) return;
-  if (G.boss && G.round === 1) { if (!G.S) await G.solving; if (G?.id === me) await slip(me); return; }
+  if (G.boss && G.round === 1) { await slip(me); return; }
   G.cheer = true; Sound.play('win'); Sound.play('siren'); if (!calm) $('siren').className = 'on'; confetti(x, y);
   await wait(1250); if (G?.id !== me) return;
   if (G.mode === 'night') {
@@ -448,6 +478,13 @@ addEventListener('keydown', e => {
 });
 
 // ---------- drawing ----------
+const LAMP = 2.1, shade = document.createElement('canvas'); // how far a cop's torch reaches when the power is out
+function blackout(g, u) {
+  const { w, h } = G.L, k = 24, m = .16; shade.width = (w + m * 2) * k; shade.height = (h + m * 2) * k;
+  const c = shade.getContext('2d'); c.fillStyle = '#0d0820'; c.beginPath(); c.roundRect(0, 0, shade.width, shade.height, k * .22); c.fill(); c.globalCompositeOperation = 'destination-out';
+  for (const o of G.look1) { const x = (o.x + m) * k, y = (o.y + m) * k, f = c.createRadialGradient(x, y, k * LAMP * .55, x, y, k * LAMP * 1.15); f.addColorStop(0, '#000'); f.addColorStop(1, '#0000'); c.fillStyle = f; c.fillRect(0, 0, shade.width, shade.height); }
+  g.globalAlpha = G.dark * .88; g.drawImage(shade, -m * u, -m * u, (w + m * 2) * u, (h + m * 2) * u); g.globalAlpha = 1;
+}
 let prev = 0;
 function frame(ms) {
   if (!G || document.body.dataset.screen !== 'play') { prev = 0; return; }
@@ -468,6 +505,10 @@ function frame(ms) {
     if (G.threat && live) { g.setLineDash([u * .16, u * .12]); g.lineDashOffset = -t * u; g.lineWidth = u * .1; g.strokeStyle = '#ff3127'; g.beginPath(); g.moveTo(G.lookT.x * u, G.lookT.y * u); g.lineTo(x * u, y * u); g.stroke(); g.setLineDash([]); }
     Art.car(g, (x + away) * u, y * u, u * .98, t);
   }
+  const glow = (ms - G.changedAt) / 1000; // what a superpower just changed
+  if (glow >= 0 && glow < 4) for (const p of G.changed) { g.beginPath(); g.arc(cx(p) * u, cy(p) * u, u * (.5 + (calm ? 0 : .06 * Math.sin(glow * 8))), 0, 7); g.lineWidth = u * .1; g.strokeStyle = INK; g.stroke(); g.lineWidth = u * .06; g.strokeStyle = '#ffd91a'; g.stroke(); }
+  if (G.dark && (G.cuffed || G.cheer)) G.dark = Math.max(0, G.dark - dt * 3); // the lights come back with the arrest
+  if (G.dark) blackout(g, u);
   // where the chosen cop would end up
   if (live) for (let d = 0; d < 4; d++) {
     const i = G.sel, to = E.slide(L, G.cops[i], d, G.cops[1 - i], G.thief); if (to < 0) continue;
@@ -477,6 +518,12 @@ function frame(ms) {
     g.beginPath(); g.arc(x, y, item ? u * .44 : r, 0, 7); g.fillStyle = hot ? '#ffd91a' : '#2160ff55'; if (!item) g.fill(); g.lineWidth = u * .06; g.strokeStyle = hot ? item ? '#ff3127' : INK : '#2160ff'; if (item) g.lineWidth = u * .08; g.stroke(); if (item) continue;
     g.save(); g.translate(x, y); g.rotate(d * Math.PI / 2); g.beginPath(); g.moveTo(-u * .1, u * .05); g.lineTo(0, -u * .07); g.lineTo(u * .1, u * .05); g.lineWidth = u * .07; g.lineCap = g.lineJoin = 'round'; g.stroke(); g.restore();
   }
+  if (G.trail) { // the way a boss got out
+    const q = G.trail, n = Math.max(3, Math.round(Math.hypot(q.x1 - q.x0, q.y1 - q.y0) * 2.5));
+    for (let i = 0; i <= n; i++) { const e = i / n; if (e > q.k) break; g.beginPath(); g.arc((q.x0 + (q.x1 - q.x0) * e) * u, (q.y0 + (q.y1 - q.y0) * e - Math.sin(e * Math.PI) * .5) * u, u * .1, 0, 7); g.fillStyle = '#a98bff'; g.fill(); g.lineWidth = u * .04; g.strokeStyle = INK; g.stroke(); }
+  }
+  const since = (ms - G.mark) / 1000;
+  if (since >= 0 && since < 3) for (const o of [0, .5]) { const f = calm ? .4 : (since + o) % 1; g.globalAlpha = 1 - f; g.beginPath(); g.arc(G.lookT.x * u, G.lookT.y * u, u * (.4 + f * .7), 0, 7); g.lineWidth = u * .09; g.strokeStyle = '#ff3127'; g.stroke(); g.globalAlpha = 1; }
   const near = G.look1.slice().sort((a, b) => Math.hypot(a.x - G.lookT.x, a.y - G.lookT.y) - Math.hypot(b.x - G.lookT.x, b.y - G.lookT.y))[0];
   const gaze = (a, b) => { const x = b.x - a.x, y = b.y - a.y, n = Math.hypot(x, y) || 1; return [x / n, y / n]; };
   const cast = G.look1.map((v, i) => ({ y: v.y, draw() {
@@ -484,14 +531,15 @@ function frame(ms) {
     if (chosen) { g.beginPath(); g.ellipse(v.x * u, (v.y + .36) * u, u * .4, u * .17, 0, 0, 7); g.fillStyle = '#ffd91a'; g.fill(); g.lineWidth = u * .05; g.strokeStyle = INK; g.stroke(); }
     Art.cop(g, v.x * u, v.y * u, u * (v.size ?? 1) * 1.02, i, { ...v, look: gaze(v, G.lookT), cheer: G.cheer, hop: G.cheer ? Math.abs(Math.sin(t * 9 + i)) * .16 : (v.hop || 0) + (chosen ? Math.abs(Math.sin(t * 5)) * .07 : idle) });
   } }));
-  if (!G.gone) cast.push({ y: G.lookT.y, draw() { const v = G.lookT, shiver = G.fear > .6 && !G.over ? Math.sin(t * 50) * .012 : 0; Art.thief(g, (v.x + shiver) * u, v.y * u, u * (v.size ?? 1) * 1.02, G.hat, { ...v, t, fear: G.taunt ? 0 : G.fear || 0, cuffed: G.cuffed, look: gaze(v, near), hop: G.taunt ? Math.abs(Math.sin(t * 9)) * .16 : v.hop || 0 }); } });
+  const lamp = Math.min(...G.look1.map(c => Math.hypot(c.x - G.lookT.x, c.y - G.lookT.y))) < LAMP;
+  if (!G.gone) cast.push({ y: G.lookT.y, draw() { if (G.dark > .6 && !lamp) return Art.peepers(g, G.lookT.x * u, G.lookT.y * u, u * (G.lookT.size ?? 1), gaze(G.lookT, near), t); const v = G.lookT, shiver = G.fear > .6 && !G.over ? Math.sin(t * 50) * .012 : 0; Art.thief(g, (v.x + shiver) * u, v.y * u, u * (v.size ?? 1) * 1.02, G.hat, { ...v, t, fear: G.taunt ? 0 : G.fear || 0, cuffed: G.cuffed, look: gaze(v, near), hop: G.taunt ? Math.abs(Math.sin(t * 9)) * .16 : v.hop || 0 }); } });
   cast.sort((a, b) => a.y - b.y).forEach(c => c.draw());
   if (G.cuffed) { // cell bars drop over the thief
     const v = G.lookT; g.lineWidth = u * .075; g.strokeStyle = INK; for (const a of [-.3, -.1, .1, .3]) { g.beginPath(); g.moveTo((v.x + a) * u, (v.y - .52) * u); g.lineTo((v.x + a) * u, (v.y + .42) * u); g.stroke(); }
     Art.blob(g, (v.x - .42) * u, (v.y - .6) * u, u * .84, u * .11, u * .04, INK); Art.blob(g, (v.x - .42) * u, (v.y + .36) * u, u * .84, u * .11, u * .04, INK);
   }
   for (let i = bits.length - 1; i >= 0; i--) {
-    const b = bits[i]; b.x += b.vx * dt; b.y += b.vy * dt; b.a -= dt * (b.dust ? 2.6 : 1); if (!b.dust) { b.vy += 12 * dt; b.vx *= .985; }
+    const b = bits[i]; b.x += b.vx * dt; b.y += b.vy * dt; b.a -= dt * (b.slow ? 1.2 : b.dust ? 2.6 : 1); if (!b.dust) { b.vy += 12 * dt; b.vx *= .985; }
     if (b.a <= 0) { bits.splice(i, 1); continue; }
     g.globalAlpha = Math.min(1, b.a); g.fillStyle = b.c;
     if (b.dust) { g.beginPath(); g.arc(b.x * u, b.y * u, b.r * u * (2 - b.a), 0, 7); g.fill(); } else { g.save(); g.translate(b.x * u, b.y * u); g.rotate(b.w + t * 8); g.fillRect(-b.r * u, -b.r * u * .5, b.r * u * 2, b.r * u); g.restore(); }

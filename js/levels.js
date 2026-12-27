@@ -38,7 +38,7 @@ const CASES = [
   [13476403,7,7,3,1,1,0,2,0,6,11,68,69],
   [42887171,7,9,3,1,1,1,3,0,9,13,69,54],
   [42938067,7,9,3,1,1,0,3,0,5,9,71,86],
-  [42989394,7,9,3,2,1,1,3,0,8,11,87,41],
+  [42989394,7,9,3,2,1,1,3,0,8,12,87,41],
   [8241538,5,7,1,2,0,0,0,1,4,7,74,88],
   [43091083,7,9,1,2,0,0,0,1,7,11,76,82],
   [43142275,7,9,1,3,0,0,0,1,8,11,77,72],
@@ -125,5 +125,13 @@ const NIGHT = [
   [23558485,7,7,2,2,2,0,0,1,7,12,59,36],
   [24132590,9,9,3,0,1,0,0,1,6,9,78,34]
 ];
-// Round two of each district's boss: an arrest must need this many moves at least, at most, and the spare moves given.
-const BOSSES = [[4, 5, 3], [4, 6, 3], [4, 6, 2], [5, 7, 2], [5, 7, 2], [5, 8, 2]];
+// Round two of each district's boss: an arrest must need this many moves at least, at most, the spare moves given,
+// and what the boss's superpower does to the map (see twist in engine.js). Captain Slip only moves, and the Duchess cuts the lights.
+const BOSSES = [
+  [3, 4, 4, { open: [26, 47] }],
+  [4, 6, 3, { stop: [11, 33] }],
+  [4, 6, 2, {}],
+  [3, 5, 4, { flip: true }],
+  [5, 7, 2, { metro: [24, 72] }],
+  [5, 8, 3, { dark: true }]
+];

@@ -19,7 +19,18 @@ Play it at [rohittp.com/catchup](https://rohittp.com/catchup/).
 
 Each item gets an animated intro the first time a player meets it, in any mode.
 
-There are 60 cases in six districts. Every tenth is a boss, who slips the cuffs once and has to be caught twice. Losing in round two restarts round two, not the whole case.
+There are 60 cases in six districts. Every tenth is a boss, who gets away once and has to be caught twice. Each boss escapes with a superpower taken from their district, shown before the case starts:
+
+| Boss | Superpower | What it does to round two |
+| --- | --- | --- |
+| Fingers Malone | Skeleton key | Opens two closed buildings |
+| The Sugar Cat | Donut storm | Adds two donuts |
+| Captain Slip | Harbour mist | Vanishes and turns up elsewhere |
+| Quickstep Quill | Turned signs | Turns every one-way street around |
+| Tunnel Tess | Secret tunnel | Moves both metro stations |
+| The Midnight Duchess | Lights out | Only the streets near the cops stay lit |
+
+Losing in round two restarts round two, not the whole case.
 
 ## Difficulty
 
