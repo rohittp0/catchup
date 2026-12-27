@@ -61,7 +61,10 @@ function Engine() {
       const p = take(free.filter(([x, y]) => x === 0 || y === 0 || x === w - 1 || y === h - 1));
       if (p) L.exit[at(...p)] = 1;
     }
-    for (let i = 0; i < stops; i++) { const p = take(free.filter(([x, y]) => degree(x, y) > 1)); if (p) L.stop[at(...p)] = 1; }
+    // A donut only matters where a cop could otherwise run straight past, never on a corner or in a dead end.
+    const is = (x, y) => x >= 0 && y >= 0 && x < w && y < h && open[at(x, y)];
+    const passable = ([x, y]) => (is(x - 1, y) && is(x + 1, y)) || (is(x, y - 1) && is(x, y + 1));
+    for (let i = 0; i < stops; i++) { const p = take(free.filter(passable)); if (p) L.stop[at(...p)] = 1; }
     const mids = [];
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if ((x + y) % 2 && open[at(x, y)]) mids.push([x, y]);
     for (let i = 0; i < oneways; i++) {
@@ -184,6 +187,23 @@ function Engine() {
     }
     return best;
   }
-  return { gen, solve, slide, runs, copMoves, thiefMove, bestCop, val, rng, other, INF, DX, DY };
+  // Round two of a boss case: the thief slips the cuffs and turns up elsewhere. Picks a spot, away from the cops,
+  // from which an arrest needs lo to hi moves, so round two is always winnable.
+  // In the rare case that no such spot exists, everyone goes back to where the case began.
+  function secondWind(L, S, cops, lo, hi) {
+    let best = null, score = -1e9;
+    for (let p = 0; p < L.open.length; p++) {
+      if (!L.open[p] || L.exit[p] || L.metro.includes(p) || cops.includes(p)) continue;
+      const need = val(S, 'C', cops[0], cops[1], p);
+      if (need === INF || need < 3) continue;
+      if (runs(L, p, cops[0], cops[1], []).some(q => L.exit[q])) continue;
+      const off = need < lo ? lo - need : need > hi ? need - hi : 0;
+      const far = Math.min(...cops.map(c => Math.abs(c % L.w - p % L.w) + Math.abs((c / L.w | 0) - (p / L.w | 0))));
+      const s = -off * 100 + far;
+      if (s > score) { score = s; best = { cops: cops.slice(), thief: p, need }; }
+    }
+    return best || { cops: L.cops.slice(), thief: L.thief, need: val(S, 'C', L.cops[0], L.cops[1], L.thief) };
+  }
+  return { secondWind, gen, solve, slide, runs, copMoves, thiefMove, bestCop, val, rng, other, INF, DX, DY };
 }
 if (typeof module !== 'undefined') module.exports = Engine;

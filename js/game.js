@@ -70,10 +70,16 @@ function openMap() {
   const t = total(), i = RANKS.findLastIndex(r => t >= r[0]), up = RANKS[i + 1];
   $('rank').textContent = RANKS[i][1];
   $('rankSub').textContent = up ? `${t} stars. ${up[0] - t} more to make ${up[1]}.` : `All ${t} stars. The city is safe.`;
-  $('districts').innerHTML = DISTRICTS.map((d, k) => `<div class="dist" style="--c:${d.c};--t:${d.t}"><h3>${d.name}</h3><p>${d.note}</p><div class="route">${Array.from({ length: 10 }, (_, j) => {
+  $('districts').innerHTML = DISTRICTS.map((d, k) => `<div class="dist" style="--c:${d.c};--t:${d.t}"><canvas width="216" height="216" data-d="${k}" role="img" aria-label="${d.boss}, ${save.stars[k * 10 + 9] ? 'behind bars' : 'still at large'}"></canvas><h3>${d.name}</h3><p>${d.note}</p><div class="route">${Array.from({ length: 10 }, (_, j) => {
     const n = k * 10 + j, st = save.stars[n] || 0, locked = n > save.open;
     return `<button data-n="${n}" class="${locked ? 'shut' : n === save.open ? 'now' : ''}${j === 9 && !locked ? ' boss' : ''}" ${locked ? 'disabled' : ''} aria-label="Case ${n + 1}${j === 9 ? ', ' + d.boss : ''}${locked ? ', locked' : `, ${st} of 3 stars`}">${locked ? LOCK : n + 1}${st ? `<i>${[1, 2, 3].map(s => STAR(s <= st)).join('')}</i>` : ''}</button>`;
   }).join('')}</div></div>`).join('');
+  $('districts').querySelectorAll('canvas').forEach(c => { // each boss: a shadow until met, a face once reached, bars once caught
+    const k = +c.dataset.d, g = c.getContext('2d'), n = k * 10 + 9, got = save.stars[n] > 0;
+    Art.thief(g, 108, 128, 190, k + 1, { cuffed: got });
+    if (n > save.open) { g.globalCompositeOperation = 'source-in'; g.fillStyle = INK; g.fillRect(0, 0, 216, 216); }
+    if (got) { g.fillStyle = INK; for (let x = 28; x <= 188; x += 32) g.fillRect(x - 4, 12, 8, 190); g.fillRect(16, 8, 184, 14); g.fillRect(16, 194, 184, 14); }
+  });
   $('districts').querySelector('.now')?.scrollIntoView({ block: 'center' });
 }
 $('districts').onclick = e => { const b = e.target.closest('button'); if (b) { Sound.wake(); Sound.play('tap'); startCase(+b.dataset.n); } };
@@ -125,6 +131,7 @@ $('toNight').onclick = () => {
 
 // ---------- a case in play ----------
 let G = null, run = 0;
+const round2 = {}; // where round two of each boss case began, so that a retry can pick up there
 const fails = {}, cv = $('cv'), ctx = cv.getContext('2d');
 let W = 0, H = 0, S = 40, ox = 0, oy = 0, dpr = 1, town = null;
 const BLEED = 170; // the canvas reaches behind the controls so that a zoom has no hard edge
@@ -146,14 +153,15 @@ function layout() {
 // Resizing clears the canvas, so repaint at once instead of showing an empty frame.
 new ResizeObserver(() => { layout(); if (G) frame(performance.now()); }).observe($('stage'));
 
-function startCase(n, assist = (fails[n] || 0) >= 2) {
+const help = n => (fails[n] >= 2 ? 2 : 0) + (fails[n] >= 4 ? 1 : 0); // backup grows for a player who is stuck
+function startCase(n, extra = help(n), resume = null) {
   const d = Math.floor(n / 10), boss = n % 10 === 9, D = DISTRICTS[d];
-  begin(CASES[n], { mode: 'case', n, d, boss, hat: boss ? d + 1 : 0, extra: assist ? 2 : 0 });
-  $('ttl').textContent = boss ? D.boss : `Case ${n + 1}`; $('sub').textContent = boss ? 'Most wanted' : D.name;
-  const first = !(save.stars[n] > 0) && !fails[n];
+  begin(CASES[n], { mode: 'case', n, d, boss, hat: boss ? d + 1 : 0, extra, resume });
+  $('ttl').textContent = boss ? D.boss : `Case ${n + 1}`; $('sub').textContent = resume ? 'Round two' : boss ? 'Most wanted' : D.name;
+  const first = !(save.stars[n] > 0) && !fails[n] && !resume;
   if (itemsOn(G.L).some(i => !save.seen.includes(i))) introduce(ready);
   else if (first && D.title && n % 10 === 0) { G.busy = true; card(`<canvas></canvas><h2>${D.title}</h2><p>${D.text}</p><button class="main" id="ok">Let’s go</button>`, { ok: () => { shut(); ready(); } }, D.art, ready); }
-  else if (first && boss) { G.busy = true; card(`<canvas></canvas><h2>${D.boss}</h2><p>Most wanted in ${D.name}. Smarter than the rest, and you have less room for mistakes.</p><button class="main" id="ok">Bring it on</button>`, { ok: () => { shut(); ready(); } }, (g, s, t) => Art.thief(g, 0, s * .1, s * 1.7, d + 1, { t, hop: Math.abs(Math.sin(t * 3)) * .04, look: [Math.sin(t * 1.5), 0] }), ready); }
+  else if (first && boss) { G.busy = true; card(`<canvas></canvas><h2>${D.boss}</h2><p>Most wanted in ${D.name}, and known to slip out of handcuffs. You’ll have to catch them twice.</p><button class="main" id="ok">Bring it on</button>`, { ok: () => { shut(); ready(); } }, (g, s, t) => Art.thief(g, 0, s * .1, s * 1.7, d + 1, { t, hop: Math.abs(Math.sin(t * 3)) * .04, look: [Math.sin(t * 1.5), 0] }), ready); }
   else ready();
 }
 let night = null;
@@ -178,8 +186,9 @@ function begin(row, o) {
     ...o, id: ++run, spec, L, look, par, base, budget: base + o.extra, left: base + o.extra, q: row[11] / 100,
     s3: par + Math.floor((base - par) * .4), s2: par + Math.ceil((base - par) * .7),
     cops: L.cops.slice(), thief: L.thief, sel: 0, hist: [], undos: 2, tips: 1, busy: true, over: false, S: null, hint: null, coach: null, cuffed: false, cheer: false, gone: false,
-    rnd: E.rng(spec[0] + (fails[o.n] || 0) * 97 + (o.mode === 'night' ? Date.now() & 1023 : 0)), t0: performance.now(), routes: 4, queue: null, used: 0
+    rnd: E.rng(spec[0] + (fails[o.n] || 0) * 97 + (o.mode === 'night' ? Date.now() & 1023 : 0)), t0: performance.now(), routes: 4, queue: null, used: 0, round: 1, whole: true
   };
+  if (o.resume) enterRound2(o.resume, true);
   G.look1 = [0, 1].map(i => ({ x: cx(G.cops[i]), y: cy(G.cops[i]), dx: 0 })); G.lookT = { x: cx(G.thief), y: cy(G.thief), dx: 0 };
   cam.z = 1; cam.x = cam.y = cam.shake = 0; bits.length = 0;
   document.body.style.setProperty('--ground', look.c); document.body.style.setProperty('--on', look.t);
@@ -191,7 +200,7 @@ function begin(row, o) {
 function ready() {
   if (!G) return;
   G.busy = false; mood();
-  if (G.extra) say('Backup is here: 2 extra moves');
+  if (G.extra) say(`Backup is here: ${G.extra} extra moves`);
   if (G.mode === 'case' && COACH[G.n]) { G.wantCoach = true; coach(); }
 }
 // The first cases teach by doing, with a finger showing the way.
@@ -205,6 +214,27 @@ function coach() {
   const lines = COACH[G.n]; $('coach').textContent = lines[Math.min(G.used, lines.length - 1)] || '';
   if (G.S && G.n !== 2 && G.used < (G.n === 1 ? 3 : 9)) { G.coach = E.bestCop(G.L, G.S, G.cops, G.thief); if (G.coach && (!G.n || G.n > 2)) G.sel = G.coach.i; hud(); }
   else G.coach = null;
+}
+
+// Bosses take two arrests. In round two they always find their best way out, and the moves are counted from the solver,
+// so it can always be won.
+function enterRound2(at, again) {
+  G.round = 2; G.whole = !again; G.cops = at.cops.slice(); G.thief = at.thief; G.par = at.need; G.base = at.need + BOSSES[G.d][2];
+  G.budget = G.left = G.base + G.extra; G.s3 = G.par + 1; G.s2 = G.base - 1; G.used = 0; G.hist = []; G.undos = 2; G.tips = 1; G.q = 1; G.hint = G.queue = null;
+}
+async function slip(me) {
+  const at = E.secondWind(G.L, G.S, G.cops, BOSSES[G.d][0], BOSSES[G.d][1]);
+  const v = G.lookT, z = { ...cam };
+  await wait(450); if (G?.id !== me) return;
+  say(`${G.look.boss} slipped the cuffs!`, true); Sound.play('undo'); buzz([20, 40, 20]); G.cuffed = false; puff(v.x, v.y, 16);
+  await tween(260, k => { v.size = 1 - k; }); if (G?.id !== me) return;
+  round2[G.n] = at; enterRound2(at);
+  const from = G.look1.map(c => ({ ...c })); // the cops only move if everyone went back to the start
+  v.x = cx(G.thief); v.y = cy(G.thief);
+  await tween(420, k => { cam.z = z.z + (1 - z.z) * k; cam.x = z.x * (1 - k); cam.y = z.y * (1 - k); G.look1.forEach((c, i) => { c.x = from[i].x + (cx(G.cops[i]) - from[i].x) * k; c.y = from[i].y + (cy(G.cops[i]) - from[i].y) * k; }); }); if (G?.id !== me) return;
+  puff(v.x, v.y, 16); Sound.play('metro'); await tween(240, k => { v.size = k; }); v.size = 1; if (G?.id !== me) return;
+  G.over = G.busy = false; $('pips').dataset.id = ''; $('sub').textContent = 'Round two'; Sound.music(true); mood(); hud();
+  say(`Round two: ${G.left} moves`, true); Sound.play('warn');
 }
 
 function hud() {
@@ -315,20 +345,22 @@ async function win() {
   await wait(260); if (G?.id !== me) return;
   G.cuffed = true; cam.shake = calm ? 0 : .14; say('Busted!');
   await wait(330); if (G?.id !== me) return;
+  if (G.boss && G.round === 1) { if (!G.S) await G.solving; if (G?.id === me) await slip(me); return; }
   G.cheer = true; Sound.play('win'); Sound.play('siren'); if (!calm) $('siren').className = 'on'; confetti(x, y);
   await wait(1250); if (G?.id !== me) return;
   if (G.mode === 'night') {
     night.got++; night.aim -= 5; if (night.got > save.best) { save.best = night.got; store(); }
     return nextNight();
   }
-  const n = G.n, used = G.used, st = used <= G.s3 ? 3 : used <= G.s2 ? 2 : 1;
+  const n = G.n, used = G.used, tries = (fails[n] || 0) + 1, st = Math.min(G.whole ? 3 : 2, used <= G.s3 ? 3 : used <= G.s2 ? 2 : 1);
+  delete round2[n];
   const before = total(), rank = v => RANKS.findLast(r => v >= r[0])[1]; fails[n] = 0;
   save.stars[n] = Math.max(save.stars[n] || 0, st); save.open = Math.max(save.open, n + 1); store();
   const up = rank(total()) !== rank(before), last = n === 59;
   card(`<div class="stars" role="img" aria-label="${st} of 3 stars">${[1, 2, 3].map(i => STAR(i <= st, i <= st ? 'got' : '')).join('')}</div><h2>${G.boss ? G.look.boss + ' is behind bars' : 'Case closed'}</h2>
-    <p>${used <= G.par ? `Arrest in ${used} move${used > 1 ? 's' : ''}. It doesn’t get better than that.` : `Arrest in ${used} moves. ${st < 3 ? `Do it in ${G.s3} for 3 stars.` : 'Sharp work.'}`}</p>
+    <p>${G.left === 0 ? 'On your very last move! ' : ''}${tries > 1 ? `Caught on try ${tries}. ` : ''}${!G.whole ? 'Win both rounds in one go for 3 stars.' : used <= G.par ? `Arrest in ${used} move${used > 1 ? 's' : ''}. It doesn’t get better than that.` : `Arrest in ${used} moves. ${st < 3 ? `Do it in ${G.s3} for 3 stars.` : 'Sharp work.'}`}</p>
     ${up ? `<p><b>Promoted to ${rank(total())}!</b></p>` : ''}<button class="main" id="next">${last ? 'See all cases' : n % 10 === 9 ? `On to ${DISTRICTS[G.d + 1].name}` : 'Next case'}</button><div class="two"><button id="again">Play again</button><button id="list">Cases</button></div>`,
-  { next: () => { shut(); last ? (Sound.music(false), G = null, openMap()) : startCase(n + 1); }, again: () => { shut(); startCase(n, false); }, list: () => { shut(); G = null; openMap(); } });
+  { next: () => { shut(); last ? (Sound.music(false), G = null, openMap()) : startCase(n + 1); }, again: () => { shut(); startCase(n, 0); }, list: () => { shut(); G = null; openMap(); } });
   $('card').querySelectorAll('.got').forEach((e, i) => { e.style.animationDelay = .25 + i * .22 + 's'; setTimeout(() => { Sound.play('star', i); buzz(20); }, 300 + i * 220); });
 }
 
@@ -347,10 +379,10 @@ async function lose(why) {
     return card(`<canvas></canvas><h2>${rec ? 'New record' : 'Shift over'}</h2><p><b>${got} arrest${got === 1 ? '' : 's'}</b></p><p>${rec ? 'Nobody has worked a longer night here.' : `Your record is ${save.best}.`}</p><button class="main" id="again">Another shift</button><button id="home">Go home</button>`,
       { again: () => { shut(); startNight(); }, home: () => { shut(); goHome(); } }, (g, s, t) => Art.thief(g, 0, s * .1, s * 1.6, 2, { t, hop: Math.abs(Math.sin(t * 6)) * .09 }));
   }
-  const n = G.n, f = fails[n] = (fails[n] || 0) + 1;
+  const n = G.n, f = fails[n] = (fails[n] || 0) + 1, at = G.round === 2 ? round2[n] : null;
   const line = why === 'car' ? 'Keep a cop between the thief and the car.' : need < 4 ? `So close. You were ${need === 1 ? 'one move' : need + ' moves'} from the arrest.` : 'The thief still had room to run. Try closing in with both cops.';
-  card(`<canvas></canvas><h2>Got away!</h2><p>${line}</p>${f >= 2 ? '<p><b>Backup is on its way: 2 extra moves.</b></p>' : ''}<button class="main" id="again">Try again</button><div class="two"><button id="list">Cases</button>${f >= 4 && n >= save.open && n < 59 ? '<button id="skip">Skip this case</button>' : '<button id="home">Home</button>'}</div>`,
-    { again: () => { shut(); startCase(n); }, list: () => { shut(); G = null; openMap(); }, ...(f >= 4 && n >= save.open && n < 59 ? { skip: () => { save.open = n + 1; store(); shut(); startCase(n + 1); } } : { home: () => { shut(); goHome(); } }) },
+  card(`<canvas></canvas><h2>Got away!</h2><p>${line}</p>${f >= 2 ? `<p><b>Backup is on its way: ${help(n)} extra moves.</b></p>` : ''}<button class="main" id="again">${G.round === 2 ? 'Try round two again' : 'Try again'}</button><div class="two"><button id="list">Cases</button>${f >= 4 && n >= save.open && n < 59 ? '<button id="skip">Skip this case</button>' : '<button id="home">Home</button>'}</div>`,
+    { again: () => { shut(); startCase(n, help(n), at); }, list: () => { shut(); G = null; openMap(); }, ...(f >= 4 && n >= save.open && n < 59 ? { skip: () => { save.open = n + 1; store(); shut(); startCase(n + 1); } } : { home: () => { shut(); goHome(); } }) },
     (g, s, t) => why === 'car' ? Art.car(g, 0, s * .2, s * 1.7, t) : Art.thief(g, 0, s * .1, s * 1.6, G ? G.hat : 0, { t, hop: Math.abs(Math.sin(t * 6)) * .09 }));
 }
 
@@ -371,8 +403,8 @@ for (const i of [0, 1]) $('pick' + i).onclick = () => { if (G && !G.over && G.se
 $('pause').onclick = () => {
   if (!G || G.over) return; Sound.play('tap'); Sound.music(false);
   const on = () => Sound.music(true), isNight = G.mode === 'night';
-  const menu = () => card(`<h2>Paused</h2><button class="main" id="go2">Keep playing</button>${isNight ? '' : '<button id="again">Restart case</button>'}<div class="two"><button id="opts">Settings</button><button id="quit">${isNight ? 'End shift' : 'Cases'}</button></div>`, {
-    go2: () => { shut(); on(); }, ...(isNight ? {} : { again: () => { const n = G.n, x = G.extra; shut(); startCase(n, !!x); } }), opts: () => settings(menu), quit: () => { shut(); if (isNight) goHome(); else { G = null; openMap(); } }
+  const menu = () => card(`<h2>Paused</h2><button class="main" id="go2">Keep playing</button>${isNight ? '' : `<button id="again">Restart ${G.round === 2 ? 'round two' : 'case'}</button>`}<div class="two"><button id="opts">Settings</button><button id="quit">${isNight ? 'End shift' : 'Cases'}</button></div>`, {
+    go2: () => { shut(); on(); }, ...(isNight ? {} : { again: () => { const n = G.n, x = G.extra, at = G.round === 2 ? round2[n] : null; shut(); startCase(n, x, at); } }), opts: () => settings(menu), quit: () => { shut(); if (isNight) goHome(); else { G = null; openMap(); } }
   }, null, on);
   menu();
 };
