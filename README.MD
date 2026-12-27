@@ -32,6 +32,8 @@ There are 60 cases in six districts. Every tenth is a boss, who gets away once a
 
 Losing in round two restarts round two, not the whole case.
 
+In the last district, Blackout, the power keeps failing. In the dark only the streets near the cops can be seen, plus the thief's eyes. The first move is always lit, purple bars show which moves will be dark, and a tip turns the lights on for one move. `BLACKOUT` in `js/levels.js` sets the pattern for each case.
+
 ## Difficulty
 
 Each district climbs in waves: a gentle first case, two harder peaks with an easier case after each, then a boss. The next district starts gently again. After two failed tries a case gives extra moves.
