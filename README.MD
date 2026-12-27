@@ -49,6 +49,8 @@ Plain HTML, CSS and JavaScript with no build step. Serve the folder with any sta
 
 Each row in `levels.js` is `seed, width, height, loops, prunes, donuts, cars, one-ways, metro, best moves, moves allowed, thief skill %, simulated win %`. The win rates come from simulated players, not from real ones.
 
+When a script changes, raise the `?v=` number in `index.html` so that browsers load the scripts together.
+
 Progress is saved in the browser's local storage.
 
 ## Tests
