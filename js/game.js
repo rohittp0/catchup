@@ -11,7 +11,7 @@ const DISTRICTS = [
   { name: 'Arrow Heights', note: 'One-way streets bind everyone.', c: '#ff9340', t: '#17130f', roof: '#34a7ff', wall: '#1666b8', glass: '#fff3c4', street: '#fffaf0', mark: '#efdcc6', boss: 'Quickstep Quill', power: 'Turned signs', how: 'break away and turn every one-way street around.', now: 'Every arrow has turned!' },
   { name: 'Metro Central', note: 'In at one station, out at the other.', c: '#a98bff', t: '#17130f', roof: '#ffd91a', wall: '#c79500', glass: '#fff', street: '#fffaf0', mark: '#ddd3f2', boss: 'Tunnel Tess', power: 'Secret tunnel', how: 'dive into a secret tunnel, and both metro stations move.', now: 'The stations have moved!' },
   { name: 'Blackout', note: 'Everything at once, and the sharpest thieves.', c: '#2b2350', t: '#fffaf0', roof: '#ff4f8b', wall: '#9c1f55', glass: '#ffd91a', street: '#cfc6e8', mark: '#a99fcc', boss: 'The Midnight Duchess', power: 'Lights out', how: 'cut the power and run. You’ll only see the streets near your cops, and a pair of eyes.', now: 'Follow the eyes!',
-    title: 'Blackout', text: 'The power is out and every trick is in play. These thieves nearly always find their best way out.', art: (g, s, t) => Art.thief(g, 0, 0, s * 1.6, 3, { t, look: [Math.sin(t * 2), 0] }) }
+    title: 'Blackout', text: 'The power keeps failing. In the dark you only see the streets near your cops, and the thief’s eyes. Learn the map while the lights are on.', art: Object.assign((g, s, t) => Art.demo('dark', g, s, t), { wide: true, slim: true }) }
 ];
 // Everything that can turn up on a map. Each is introduced the first time a player meets it, in any mode.
 const ITEMS = {
@@ -160,8 +160,10 @@ function startCase(n, extra = help(n), resume = null) {
   begin(CASES[n], { mode: 'case', n, d, boss, hat: boss ? d + 1 : 0, extra, resume });
   $('ttl').textContent = boss ? D.boss : `Case ${n + 1}`; $('sub').textContent = boss ? powerLine(D, resume) : D.name;
   const first = !(save.stars[n] > 0) && !fails[n] && !resume, meet = !resume && (first || !save.seen.includes('boss' + d));
-  if (itemsOn(G.L).some(i => !save.seen.includes(i))) introduce(boss && meet ? () => meetBoss(D, n) : ready);
-  else if (first && D.title && n % 10 === 0) { G.busy = true; card(`<canvas></canvas><h2>${D.title}</h2><p>${D.text}</p><button class="main" id="ok">Let’s go</button>`, { ok: () => { shut(); ready(); } }, D.art, ready); }
+  const news = D.title && !boss && ((first && n % 10 === 0) || !save.seen.includes('dark')); // whichever Blackout case comes first explains the dark
+  const tell = () => { G.busy = true; card(`<h2>${D.title}</h2><canvas></canvas><p>${D.text}</p><p><b>Purple bars mark the moves without light.</b></p><button class="main" id="ok">Let’s go</button>`, { ok: () => { if (!save.seen.includes('dark')) save.seen.push('dark'); store(); shut(); ready(); } }, D.art); };
+  if (itemsOn(G.L).some(i => !save.seen.includes(i))) introduce(boss && meet ? () => meetBoss(D, n) : news ? tell : ready);
+  else if (news) tell();
   else if (boss && meet) meetBoss(D, n);
   else ready();
 }
@@ -201,6 +203,7 @@ function begin(row, o) {
   const trick = o.boss ? BOSSES[o.d][3] : null;
   if (trick) G.L2 = E.twist(L, trick);
   if (o.resume) { enterRound2(o.resume, true); G.dark = trick.dark ? 1 : 0; }
+  G.cuts = o.mode === 'case' && !o.boss && o.n >= 50 ? BLACKOUT[o.n - 50] : null; G.torch = G.cuts ? G.cuts[1] : TORCH;
   G.look1 = [0, 1].map(i => ({ x: cx(G.cops[i]), y: cy(G.cops[i]), dx: 0 })); G.lookT = { x: cx(G.thief), y: cy(G.thief), dx: 0 };
   cam.z = 1; cam.x = cam.y = cam.shake = 0; bits.length = 0;
   document.body.style.setProperty('--ground', look.c); document.body.style.setProperty('--on', look.t);
@@ -266,7 +269,16 @@ async function slip(me) {
   say(`${back ? 'Cops knocked back!' : 'Catch them again:'} ${G.left} moves`, true, 2600); Sound.play('warn');
 }
 
+// Is this move played in the dark? The first move and the one after a tip are always lit.
+const unlit = used => !!G.cuts && used > 0 && G.cuts[0][(used - 1) % G.cuts[0].length] === '#';
+function power() {
+  const off = unlit(G.budget - G.left) && !G.hint && !G.over;
+  if (off === !!G.off) return;
+  G.off = off; Sound.play(off ? 'dark' : 'light'); if (off && !G.toldDark) { G.toldDark = true; say('Lights out!'); }
+}
+
 function hud() {
+  power();
   $('count').firstChild.textContent = G.left; $('count').lastChild.textContent = G.left === 1 ? 'move left' : 'moves left';
   $('count').classList.toggle('low', G.left <= 3 && !G.over);
   const used = G.budget - G.left;
@@ -274,7 +286,7 @@ function hud() {
     $('pips').dataset.id = G.id;
     $('pips').innerHTML = Array.from({ length: G.budget }, (_, i) => `<i>${G.mode === 'case' && (i + 1 === G.s3 || i + 1 === G.s2 || i + 1 === G.base) ? STAR(true) : ''}</i>`).join('');
   }
-  [...$('pips').children].forEach((e, i) => { e.className = i < used ? 'used' : ''; });
+  [...$('pips').children].forEach((e, i) => { e.className = (i < used ? 'used' : '') + (unlit(i) ? ' dark' : ''); });
   for (const i of [0, 1]) {
     const b = $('pick' + i); b.classList.toggle('on', G.sel === i); b.setAttribute('aria-pressed', G.sel === i);
     const g = b.firstElementChild.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, 174, 174); Art.cop(g, 87, 100, 178, i, {});
@@ -478,8 +490,9 @@ addEventListener('keydown', e => {
 });
 
 // ---------- drawing ----------
-const LAMP = 2.1, shade = document.createElement('canvas'); // how far a cop's torch reaches when the power is out
-function blackout(g, u) {
+const shade = document.createElement('canvas');
+function blackout(g, u) { // darkness with a pool of torchlight around each cop
+  const LAMP = G.torch;
   const { w, h } = G.L, k = 24, m = .16; shade.width = (w + m * 2) * k; shade.height = (h + m * 2) * k;
   const c = shade.getContext('2d'); c.fillStyle = '#0d0820'; c.beginPath(); c.roundRect(0, 0, shade.width, shade.height, k * .22); c.fill(); c.globalCompositeOperation = 'destination-out';
   for (const o of G.look1) { const x = (o.x + m) * k, y = (o.y + m) * k, f = c.createRadialGradient(x, y, k * LAMP * .55, x, y, k * LAMP * 1.15); f.addColorStop(0, '#000'); f.addColorStop(1, '#0000'); c.fillStyle = f; c.fillRect(0, 0, shade.width, shade.height); }
@@ -507,7 +520,8 @@ function frame(ms) {
   }
   const glow = (ms - G.changedAt) / 1000; // what a superpower just changed
   if (glow >= 0 && glow < 4) for (const p of G.changed) { g.beginPath(); g.arc(cx(p) * u, cy(p) * u, u * (.5 + (calm ? 0 : .06 * Math.sin(glow * 8))), 0, 7); g.lineWidth = u * .1; g.strokeStyle = INK; g.stroke(); g.lineWidth = u * .06; g.strokeStyle = '#ffd91a'; g.stroke(); }
-  if (G.dark && (G.cuffed || G.cheer)) G.dark = Math.max(0, G.dark - dt * 3); // the lights come back with the arrest
+  if (G.cuts) G.dark = Math.max(0, Math.min(1, (G.dark || 0) + (G.off ? 1 : -1) * dt * 3.2));
+  else if (G.dark && (G.cuffed || G.cheer)) G.dark = Math.max(0, G.dark - dt * 3); // the lights come back with the arrest
   if (G.dark) blackout(g, u);
   // where the chosen cop would end up
   if (live) for (let d = 0; d < 4; d++) {
@@ -531,7 +545,7 @@ function frame(ms) {
     if (chosen) { g.beginPath(); g.ellipse(v.x * u, (v.y + .36) * u, u * .4, u * .17, 0, 0, 7); g.fillStyle = '#ffd91a'; g.fill(); g.lineWidth = u * .05; g.strokeStyle = INK; g.stroke(); }
     Art.cop(g, v.x * u, v.y * u, u * (v.size ?? 1) * 1.02, i, { ...v, look: gaze(v, G.lookT), cheer: G.cheer, hop: G.cheer ? Math.abs(Math.sin(t * 9 + i)) * .16 : (v.hop || 0) + (chosen ? Math.abs(Math.sin(t * 5)) * .07 : idle) });
   } }));
-  const lamp = Math.min(...G.look1.map(c => Math.hypot(c.x - G.lookT.x, c.y - G.lookT.y))) < LAMP;
+  const lamp = Math.min(...G.look1.map(c => Math.hypot(c.x - G.lookT.x, c.y - G.lookT.y))) < G.torch;
   if (!G.gone) cast.push({ y: G.lookT.y, draw() { if (G.dark > .6 && !lamp) return Art.peepers(g, G.lookT.x * u, G.lookT.y * u, u * (G.lookT.size ?? 1), gaze(G.lookT, near), t); const v = G.lookT, shiver = G.fear > .6 && !G.over ? Math.sin(t * 50) * .012 : 0; Art.thief(g, (v.x + shiver) * u, v.y * u, u * (v.size ?? 1) * 1.02, G.hat, { ...v, t, fear: G.taunt ? 0 : G.fear || 0, cuffed: G.cuffed, look: gaze(v, near), hop: G.taunt ? Math.abs(Math.sin(t * 9)) * .16 : v.hop || 0 }); } });
   cast.sort((a, b) => a.y - b.y).forEach(c => c.draw());
   if (G.cuffed) { // cell bars drop over the thief

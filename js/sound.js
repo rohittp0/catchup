@@ -56,6 +56,8 @@ const Sound = (() => {
     dash: (t, n) => { tone(sfxBus, 'triangle', 300, 760, t, .1 + n * .015, .3); for (let i = 0; i < Math.min(9, n * 2); i++) hiss(sfxBus, 'highpass', 3000, 1, t + i * .034, .02, .22); },
     metro: t => { tone(sfxBus, 'sine', 880, 180, t, .22, .35); tone(sfxBus, 'sine', 240, 940, t + .2, .22, .35); },
     power: t => { [330, 415, 494, 659].forEach((f, i) => tone(sfxBus, 'sawtooth', f, f * 1.02, t + i * .09, .16, .16)); tone(sfxBus, 'sawtooth', 659, 988, t + .4, .5, .16); },
+    dark: t => { tone(sfxBus, 'sawtooth', 190, 38, t, .45, .3); hiss(sfxBus, 'highpass', 3000, 1, t, .05, .5); },
+    light: t => { tone(sfxBus, 'sine', 110, 220, t, .3, .35); tone(sfxBus, 'triangle', 660, 660, t + .06, .12, .2); },
     poof: t => { hiss(sfxBus, 'lowpass', 1800, 1, t, .5, 1.2, 200); tone(sfxBus, 'sine', 420, 90, t, .3, .5); },
     donut: t => { tone(sfxBus, 'triangle', 523, 523, t, .1, .35); tone(sfxBus, 'triangle', 784, 784, t + .08, .16, .35); },
     bump: t => tone(sfxBus, 'square', 130, 85, t, .12, .3),

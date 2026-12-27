@@ -3,7 +3,7 @@
 const fs = require('fs'), path = require('path');
 const js = f => path.join(__dirname, '..', 'js', f);
 const E = require(js('engine.js'))();
-const { CASES, NIGHT, BOSSES } = new Function(fs.readFileSync(js('levels.js'), 'utf8') + ';return { CASES, NIGHT, BOSSES };')();
+const { CASES, NIGHT, BOSSES, BLACKOUT } = new Function(fs.readFileSync(js('levels.js'), 'utf8') + ';return { CASES, NIGHT, BOSSES, BLACKOUT };')();
 
 const failures = [];
 let games = 0;
@@ -91,6 +91,13 @@ for (let d = 0; d < 6; d++) {
   }
   check(resets === 0, `case ${n}: round two fell back to the start ${resets} times`);
 }
+
+// Every Blackout case before the boss has a power cut that falls within its moves.
+BLACKOUT.forEach(([cuts, torch], i) => {
+  check(/^[#.]+$/.test(cuts) && cuts.slice(0, CASES[50 + i][9] - 1).includes('#'), `case ${51 + i}: the lights never go out`);
+  check(torch >= 2, `case ${51 + i}: the torch is too weak to see the next street`);
+});
+check(BLACKOUT.length === 9, 'every Blackout case before the boss needs its power cuts');
 
 console.log(`${CASES.length + NIGHT.length} maps, ${games} games, ${failures.length} failures`);
 if (failures.length) { console.error(failures.slice(0, 20).join('\n')); process.exit(1); }

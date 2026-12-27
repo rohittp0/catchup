@@ -194,6 +194,13 @@ const Art = (() => {
     const mark = (y, good) => { const k = go(1.7, 1.95); if (!k) return; g.save(); g.translate(X(4) + s * .5, y - s * .45); g.scale(k, k); disc(g, 0, 0, s * .27, good ? '#35b04a' : '#ff3127', s * .06); g.strokeStyle = '#fff'; g.lineWidth = s * .09; g.lineCap = g.lineJoin = 'round'; g.beginPath(); if (good) { g.moveTo(-s * .12, 0); g.lineTo(-s * .02, s * .1); g.lineTo(s * .13, -s * .1); } else { g.moveTo(-s * .1, -s * .1); g.lineTo(s * .1, s * .1); g.moveTo(s * .1, -s * .1); g.lineTo(-s * .1, s * .1); } g.stroke(); g.restore(); };
     const runner = (k, extra) => ({ run: k > 0 && k < 1 ? k * 3 : null, dx: k > 0 && k < 1 ? 1 : 0, look: [1, 0], t, ...extra });
     const end = go(1.7, 1.8), hop = end ? Math.abs(Math.sin(T * 8)) * .1 : 0;
+    if (kind === 'dark') { // one street, lit and then not
+      const a = ease(go(.5, 1.2)), off = go(.7, 1) - go(2.9, 3.2), b = ease(go(1.5, 2.3));
+      street(0); const px = X(.9 * a), tx = X(4 - 1.2 * b);
+      if (off <= .5) thief(g, tx, 0, s, 3, { t, look: [-1, 0] });
+      g.save(); g.beginPath(); g.roundRect(X(0) - s * .56, -s * .56, s * 5.12, s * 1.12, s * .2); g.rect(X(0) - s * .56, -s * .56, 0, 0); g.clip(); g.beginPath(); g.rect(-3 * s, -s, 6 * s, 2 * s); g.arc(px, 0, s * .95, 0, TAU, true); g.globalAlpha = off * .92; g.fillStyle = '#0d0820'; g.fill('evenodd'); g.restore();
+      cop(g, px, 0, s, 0, runner(a)); if (off > .5) peepers(g, tx, 0, s, [-1, 0], t); return;
+    }
     street(top); street(low);
     if (kind === 'donut') {
       const a = ease(go(.4, 1.0)), b = ease(go(.4, 1.6));
