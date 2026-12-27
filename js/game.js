@@ -467,7 +467,7 @@ function frame(ms) {
   }
   const c = G.coach;
   if (c && live) { // the teaching finger
-    const a = G.cops[c.i], far = steps(a, c.d, [G.cops[1 - c.i], G.thief]).filter(p => c.d % 2 ? cy(p) === cy(a) && (cx(p) - cx(a)) * E.DX[c.d] > 0 : cx(p) === cx(a) && (cy(p) - cy(a)) * E.DY[c.d] > 0), e = far[Math.min(far.length, 3) - 1] ?? c.to, k = calm ? .5 : (t * .75) % 1, m = Math.min(1, k * 1.5), swap = G.sel !== c.i;
+    const a = G.cops[c.i], far = steps(a, c.d, [G.cops[1 - c.i], G.thief]).filter(p => c.d % 2 ? cy(p) === cy(a) && (cx(p) - cx(a)) * E.DX[c.d] > 0 : cx(p) === cx(a) && (cy(p) - cy(a)) * E.DY[c.d] > 0), halt = far.indexOf(c.to), reach = halt < 0 ? far.length : halt + 1, e = far[Math.min(reach, 3) - 1] ?? c.to, k = calm ? .5 : (t * .75) % 1, m = Math.min(1, k * 1.5), swap = G.sel !== c.i;
     const x = (cx(a) + (swap ? 0 : (cx(e) - cx(a)) * m)) * u, y = (cy(a) + (swap ? 0 : (cy(e) - cy(a)) * m)) * u, r = u * (swap ? .3 - .07 * Math.sin(k * 6.3) : .24);
     g.globalAlpha = k > .8 && !swap ? (1 - k) * 5 : 1; g.beginPath(); g.arc(x, y, r, 0, 7); g.fillStyle = '#ffffffcc'; g.fill(); g.lineWidth = u * .07; g.strokeStyle = INK; g.stroke(); g.globalAlpha = 1;
   }
