@@ -117,9 +117,36 @@ const Art = (() => {
     for (let i = 0; i < 2; i++) { const f = (t * 1.2 + i / 2) % 1; g.globalAlpha = .7 * (1 - f); disc(g, -.46 - f * .2, .1 - f * .14, .04 + f * .07, '#8b8378'); }
     g.restore();
   }
+  // Only the eyes show when the lights are out.
+  function peepers(g, x, y, s, look, t) {
+    g.save(); g.translate(x, y); g.scale(s, s); const shut = (t || 0) % 3 > 2.85 ? .15 : 1; g.scale(1, shut);
+    eyes(g, { look }, -.1 / shut, .1); g.restore();
+  }
+  // What a boss's superpower does, as a loop: caught, the trick, then away. kind is the district.
+  function escape(g, s, t, hat, kind, look) {
+    const k = t % 5.4, go = (a, b) => Math.max(0, Math.min(1, (k - a) / (b - a))), ease = e => e * e * (3 - 2 * e), A = -1.5, B = 1.95, y = .12 * s, mist = kind === 2 || kind === 4;
+    const trick = ease(go(1.5, 2.2)), run = ease(go(2.4, 3.3)), away = run === 1, x = A + (B - A) * run;
+    const puffs = (px, f) => { if (f <= 0 || f >= 1) return; for (let i = 0; i < 9; i++) { const a = i * .7; g.globalAlpha = 1 - f; disc(g, (px + Math.cos(a) * (.12 + f * .5)) * s, (Math.sin(a) * (.12 + f * .4) - f * .2) * s, (.2 + f * .08) * s, ['#fff', '#d9cff5', '#a98bff'][i % 3]); } g.globalAlpha = 1; };
+    blob(g, -2.75 * s, -1 * s, 5.5 * s, 1.8 * s, .25 * s, look.street, .07 * s);
+    if (kind === 0) for (const [px, d] of [[.1, 0], [.95, .15]]) { // two buildings slide out of the way
+      const e = ease(go(1.5 + d, 2.1 + d)); if (e < 1) { g.save(); g.globalAlpha = 1 - e; blob(g, (px - .38) * s, (-.55 - e * .5) * s, .76 * s, .95 * s, .08 * s, look.wall, .06 * s); blob(g, (px - .38) * s, (-.65 - e * .5) * s, .76 * s, .6 * s, .08 * s, look.roof, .06 * s); disc(g, px * s, (.2 - e * .5) * s, .09 * s, '#ffd91a', .035 * s); g.restore(); }
+    }
+    if (kind === 1) for (const [px, d] of [[.1, 0], [1.05, .15]]) { const e = go(1.5 + d, 2 + d); if (e) donut(g, px * s, (.1 - (1 - e * e) * 1.1) * s, s * .9); }
+    if (kind === 2) { const f = Math.sin(t * 2) * .02; car(g, 1.0 * s, (-.55 + f) * s, s * .8, t); }
+    if (kind === 3) for (const px of [.1, 1.05]) { g.save(); g.translate(px * s, y); g.rotate(Math.PI * trick); arrow(g, 0, 0, s * .85, 3); g.restore(); }
+    if (kind === 4) { const e = go(1.5, 1.9); metro(g, A * s, y + .02 * s, s * e); metro(g, B * s, y + .02 * s, s * e); if (e < 1) { metro(g, .1 * s, y, s * .85 * (1 - e)); metro(g, 1 * s, y, s * .85 * (1 - e)); } }
+    if (kind === 5) { g.save(); g.beginPath(); g.roundRect(-2.75 * s, -1 * s, 5.5 * s, 1.8 * s, .25 * s); g.clip(); g.globalAlpha = trick * .9; g.beginPath(); g.roundRect(-2.75 * s, -1 * s, 5.5 * s, 1.8 * s, .25 * s); g.arc(A * s, y, 1.12 * s, 0, TAU, true); g.fillStyle = '#0d0820'; g.save(); g.clip('evenodd'); g.fillRect(-3 * s, -1.2 * s, 6 * s, 2.2 * s); g.restore(); g.restore(); }
+    if (mist && run) for (let i = 1; i < 9; i++) { const e = i / 9; if (e > run) break; disc(g, (A + (B - A) * e) * s, (.1 - Math.sin(e * Math.PI) * .5) * s, .06 * s, '#a98bff', .03 * s); }
+    const eye = trick ? 1 : 0;
+    cop(g, (A - .78) * s, y, s, 0, { look: [1, 0] }); cop(g, (A + .78) * s, y, s, 1, { look: [eye ? 1 : -1, 0] });
+    const hop = away ? Math.abs(Math.sin(t * 8)) * .13 : 0, held = k > .5 && k < 1.5;
+    if (mist) { const inn = 1 - go(1.7, 2), out = go(3.3, 3.5); if (inn > 0) thief(g, A * s, y, s * inn, hat, { t, cuffed: held, look: [0, 0] }); if (out > 0) thief(g, B * s, y, s * out, hat, { t, hop, look: [-1, 0] }); puffs(A, go(1.6, 2.4)); puffs(B, go(3.2, 4)); }
+    else if (kind === 5 && x > .1) peepers(g, x * s, y, s, [-1, 0], t);
+    else thief(g, x * s, y - Math.sin(run * Math.PI) * .45 * s, s, hat, { t, cuffed: held, hop, dx: run && !away ? 1 : 0, run: run && !away ? run * 6 : null, look: [run ? -1 : Math.sin(t * 3), 0] });
+  }
   // The static city: streets, buildings and markings. Drawn once per case.
   function city(g, L, s, look, seed) {
-    const { w, h, open } = L, r = Engine().rng(seed), at = (x, y) => open[y * w + x], lift = s * .16, lw = Math.max(2, s * .06);
+    const { w, h, open } = L, cell = (x, y) => Engine().rng(seed + (y * w + x) * 7919), at = (x, y) => open[y * w + x], lift = s * .16, lw = Math.max(2, s * .06);
     blob(g, -s * .16, -s * .16, w * s + s * .32, h * s + s * .32, s * .22, INK);
     blob(g, -s * .08, -s * .08, w * s + s * .16, h * s + s * .16, s * .16, look.street);
     g.strokeStyle = look.mark; g.lineWidth = Math.max(1.5, s * .045); g.setLineDash([s * .17, s * .17]);
@@ -143,10 +170,10 @@ const Art = (() => {
     for (let k = 0; k <= lift; k++) { g.save(); g.translate(0, -k); g.fill(shape); g.restore(); }
     // windows on faces that look onto a street
     g.fillStyle = look.glass;
-    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (!at(x, y) && (y === h - 1 || at(x, y + 1))) for (let i = 0; i < 3; i++) if (r() < .8) g.fillRect((x + .2 + i * .24) * s, (y + 1) * s - lift * .78, s * .12, lift * .5);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (!at(x, y) && (y === h - 1 || at(x, y + 1))) for (let i = 0, r = cell(x, y); i < 3; i++) if (r() < .8) g.fillRect((x + .2 + i * .24) * s, (y + 1) * s - lift * .78, s * .12, lift * .5);
     g.save(); g.translate(0, -lift); g.lineWidth = lw * 1.1; g.stroke(shape); g.fillStyle = look.roof; g.fill(shape);
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (!at(x, y)) {
-      const cx = (x + .5) * s, cy = (y + .5) * s, k = r();
+      const cx = (x + .5) * s, cy = (y + .5) * s, k = cell(x, y + h)();
       if (k < .2) { blob(g, cx - s * .2, cy - s * .15, s * .4, s * .3, s * .05, look.wall, lw * .7); g.beginPath(); for (const a of [-.08, 0, .08]) { g.moveTo(cx - s * .11, cy + a * s); g.lineTo(cx + s * .11, cy + a * s); } g.lineWidth = lw * .5; g.stroke(); }
       else if (k < .36) { disc(g, cx, cy, s * .2, '#35b04a', lw * .7); disc(g, cx - s * .06, cy - s * .06, s * .07, '#7fdc6c'); }
       else if (k < .46) { blob(g, cx - s * .24, cy - s * .17, s * .48, s * .34, s * .08, '#5ac8ff', lw * .7); g.strokeStyle = '#fff'; g.lineWidth = lw * .6; g.beginPath(); g.moveTo(cx - s * .1, cy); g.quadraticCurveTo(cx - s * .02, cy - s * .08, cx + s * .06, cy); g.stroke(); g.strokeStyle = INK; }
@@ -188,5 +215,5 @@ const Art = (() => {
       if (out > 0) cop(g, X(1 + 3 * b), low, s * out, 0, runner(b, { hop: b ? 0 : hop }));
     }
   }
-  return { demo, cop, thief, donut, arrow, metro, car, city, star, disc, blob };
+  return { demo, cop, thief, donut, arrow, metro, car, city, star, disc, blob, escape, peepers };
 })();

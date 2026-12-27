@@ -57,32 +57,39 @@ const load = n => { const L = E.gen(CASES[n - 1].slice(0, 9)); return [L, E.solv
   check(thief < 0 && held, 'case 31: the arrow does not hold the thief');
 }
 
-// Bosses slip away once. Wherever round one ends, round two must exist and be winnable in the moves it promises.
+// Bosses get away once and change the map. Wherever round one ends, round two must start with the thief free,
+// somewhere else and out of reach of the car, and be winnable in the moves it promises.
 for (let d = 0; d < 6; d++) {
-  const n = d * 10 + 10, [L, S] = load(n), [lo, hi] = BOSSES[d];
+  const n = d * 10 + 10, [L, S] = load(n), [lo, hi, , trick] = BOSSES[d], M = E.twist(L, trick), Z = E.solve(M, 14);
+  let resets = 0;
   for (let seed = 0; seed < 80; seed++) {
     const r = E.rng(seed + 500), cops = L.cops.slice();
-    let thief = L.thief, caught = false;
+    let thief = L.thief, from = thief, caught = false;
     for (let k = 0; k < 40 && !caught; k++) { // a loose player: the best move half the time, any move otherwise
       const all = E.copMoves(L, cops, thief), m = (r() < .5 && E.bestCop(L, S, cops, thief)) || all[Math.floor(r() * all.length)];
       if (!m) break;
       cops[m.i] = m.to;
-      thief = E.thiefMove(L, S, cops, thief, .8, r);
+      from = thief; thief = E.thiefMove(L, S, cops, thief, .8, r);
       if (thief < 0) caught = true; else if (L.exit[thief]) break;
     }
     if (!caught) continue;
     games++;
-    const at = E.secondWind(L, S, cops, lo, hi);
+    const at = E.secondWind(M, Z, cops, lo, hi, from), way = E.runs(M, at.thief, ...at.cops, []);
+    check(way.length > 1, `case ${n}: the thief is still trapped in round two (seed ${seed})`);
+    check(at.thief !== from, `case ${n}: the thief did not get away (seed ${seed})`);
+    check(!way.some(p => M.exit[p]), `case ${n}: round two starts with a clear run to the car (seed ${seed})`);
+    if (at.thief === L.thief && at.cops.join() === L.cops.join()) resets++;
     check(at.need <= 14, `case ${n}: round two cannot be won from cops at ${cops} (seed ${seed})`);
     cops.splice(0, 2, ...at.cops);
     let t = at.thief, won = false;
     for (let k = 0; k < at.need && !won; k++) {
-      const m = E.bestCop(L, S, cops, t);
-      cops[m.i] = m.to; t = E.thiefMove(L, S, cops, t, 1, r);
+      const m = E.bestCop(M, Z, cops, t);
+      cops[m.i] = m.to; t = E.thiefMove(M, Z, cops, t, 1, r);
       if (t < 0) won = true;
     }
     check(won, `case ${n}: round two not won in the ${at.need} moves promised (seed ${seed})`);
   }
+  check(resets === 0, `case ${n}: round two fell back to the start ${resets} times`);
 }
 
 console.log(`${CASES.length + NIGHT.length} maps, ${games} games, ${failures.length} failures`);

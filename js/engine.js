@@ -89,6 +89,14 @@ function Engine() {
     L.nb = nb;
     return L;
   }
+  // A boss's superpower changes the map between rounds: a new street, more donuts, turned arrows or moved stations.
+  function twist(L, p = {}) {
+    const M = { ...L, open: L.open.slice(), stop: L.stop.slice(), way: L.way.slice(), metro: p.metro || L.metro };
+    for (const c of p.open || []) M.open[c] = 1;
+    for (const c of p.stop || []) M.stop[c] = 1;
+    if (p.flip) M.way = M.way.map(d => (d < 0 ? d : (d + 2) % 4));
+    return prepare(M);
+  }
   const other = (L, p) => L.metro.length ? (p === L.metro[0] ? L.metro[1] : p === L.metro[1] ? L.metro[0] : -1) : -1;
   // Where a cop ends up when it slides from p in direction d. -1 if it cannot move.
   function slide(L, p, d, b1, b2) {
@@ -187,23 +195,29 @@ function Engine() {
     }
     return best;
   }
-  // Round two of a boss case: the thief slips the cuffs and turns up elsewhere. Picks a spot, away from the cops,
-  // from which an arrest needs lo to hi moves, so round two is always winnable.
-  // In the rare case that no such spot exists, everyone goes back to where the case began.
-  function secondWind(L, S, cops, lo, hi) {
+  // Round two of a boss case: the thief breaks free and turns up elsewhere, with room to run. Picks a spot from which
+  // an arrest needs lo to hi moves, so round two is always winnable. Where the cops stand too well for that, they are
+  // knocked back a few steps, as little as will do. If even that fails, everyone goes back to where the case began.
+  function secondWind(L, S, cops, lo, hi, from = -1) {
+    const near = p => { // cells within three steps, with the distance
+      const d = new Map([[p, 0]]), q = [p];
+      while (q.length) { const c = q.shift(); if (d.get(c) < 3) for (let k = 0; k < 4; k++) { const n = L.nb[c * 4 + k]; if (n >= 0 && !d.has(n) && !L.exit[n]) { d.set(n, d.get(c) + 1); q.push(n); } } }
+      return [...d];
+    };
+    const gap = (a, b) => Math.abs(a % L.w - b % L.w) + Math.abs((a / L.w | 0) - (b / L.w | 0)), out = [];
     let best = null, score = -1e9;
-    for (let p = 0; p < L.open.length; p++) {
-      if (!L.open[p] || L.exit[p] || L.metro.includes(p) || cops.includes(p)) continue;
-      const need = val(S, 'C', cops[0], cops[1], p);
+    for (const [a, da] of near(cops[0])) for (const [b, db] of near(cops[1])) if (a !== b) for (let p = 0; p < L.open.length; p++) {
+      if (!L.open[p] || L.exit[p] || L.metro.includes(p) || p === a || p === b || p === from) continue;
+      const need = val(S, 'C', a, b, p);
       if (need === INF || need < 3) continue;
-      if (runs(L, p, cops[0], cops[1], []).some(q => L.exit[q])) continue;
-      const off = need < lo ? lo - need : need > hi ? need - hi : 0;
-      const far = Math.min(...cops.map(c => Math.abs(c % L.w - p % L.w) + Math.abs((c / L.w | 0) - (p / L.w | 0))));
-      const s = -off * 100 + far;
-      if (s > score) { score = s; best = { cops: cops.slice(), thief: p, need }; }
+      const off = need < lo ? lo - need : need > hi ? need - hi : 0, s = -off * 100 - (da + db) * 6 + Math.min(gap(a, p), gap(b, p)) + (from < 0 ? 0 : Math.min(3, gap(from, p)));
+      if (s <= score) continue;
+      runs(L, p, a, b, out);
+      if (out.length < 2 || out.some(q => L.exit[q])) continue; // never back into a trap, and never straight to the car
+      score = s; best = { cops: [a, b], thief: p, need };
     }
     return best || { cops: L.cops.slice(), thief: L.thief, need: val(S, 'C', L.cops[0], L.cops[1], L.thief) };
   }
-  return { secondWind, gen, solve, slide, runs, copMoves, thiefMove, bestCop, val, rng, other, INF, DX, DY };
+  return { secondWind, twist, gen, solve, slide, runs, copMoves, thiefMove, bestCop, val, rng, other, INF, DX, DY };
 }
 if (typeof module !== 'undefined') module.exports = Engine;
