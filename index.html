@@ -1,47 +1,186 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>CatchUp</title>
-    <link rel="stylesheet" href="css/index.css">
-    <link rel="stylesheet" href="css/neo-brutalist.css">
-
-    <script src="js/enemy.js" defer></script>
-    <script src="js/maze.js" defer></script>
-    <script src="js/logic.js" defer></script>
-    <script src="js/render.js" defer></script>
-    <script src="js/joystick.js" type="module"></script>
-    <script src="js/index.js" type="module"></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Catchup</title>
+<meta name="description" content="Swipe two cops through the city and corner the thief before your moves run out. A free mobile-first puzzle game with 60 cases and an endless Night shift.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Rubik:wght@500;700&display=swap">
+<style>
+:root{--ink:#17130f;--paper:#fffaf0;--sun:#ffd91a;--cop:#2160ff;--thief:#ff3127;--ground:#ffd91a;--on:#17130f;color-scheme:light}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%}
+body{background:var(--ground);color:var(--ink);font:500 16px/1.4 Rubik,system-ui,sans-serif;overflow:hidden;user-select:none;-webkit-user-select:none;transition:background .5s}
+h1,h2,h3,b,button{font-family:"Lilita One",Impact,sans-serif;font-weight:400;margin:0}
+button{color:inherit;font-size:18px;border:3px solid var(--ink);border-radius:16px;background:var(--paper);min-height:52px;padding:0 18px;cursor:pointer;box-shadow:0 5px 0 var(--ink);touch-action:manipulation}
+button:active{transform:translateY(4px);box-shadow:0 1px 0 var(--ink)}
+button:focus-visible{outline:4px solid var(--cop);outline-offset:3px}
+body>section{position:fixed;inset:0;margin:auto;max-width:520px;height:100dvh;display:flex;flex-direction:column}
+</style>
 </head>
-<body>
-<div class="container">
-    <header>
-        <h1>CatchUp</h1>
-    </header>
-    <main class="game-container">
-        <section class="game-board">
-            <canvas id="gameCanvas" width="500" height="500"></canvas>
-        </section>
-        <section class="game-info">
-            <div class="difficulty-control">
-                <label for="hardness">Difficulty:</label>
-                <input type="range" min="0.1" max="1" value="0.5" step="0.1" id="hardness">
-            </div>
-            <div class="game-stats">
-                <p>Current Moves: <span id="moves">0</span></p>
-                <p>Moves Left: <span id="movesLeft">0</span></p>
-                <p>Game State: <span id="state">Playing</span></p>
-            </div>
+<body data-screen="home">
+<section>
+  <h1 style="font-size:clamp(68px,23vw,118px);line-height:.9;text-align:center;padding:calc(env(safe-area-inset-top) + 5vh) 12px 0;color:var(--paper);-webkit-text-stroke:12px var(--ink);paint-order:stroke fill;filter:drop-shadow(0 7px 0 var(--ink))">Catchup</h1>
+  <p style="margin:20px 28px 0;text-align:center;font-weight:700;font-size:18px;text-wrap:balance">Corner the thief before you run out of moves.</p>
+  <svg viewBox="0 0 400 380" preserveAspectRatio="xMidYMax slice" role="img" aria-label="Two cops chase a thief carrying a sack of loot down a city street" style="flex:1;min-height:0;width:100%;display:block;margin-top:8px">
+    <g stroke="#17130f" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">
+      <circle cx="318" cy="80" r="46" fill="#fffaf0"/>
+      <path d="M-20 262V120h70v-34h62v176zM112 262V62h34V34h38v28h30v200z" fill="#ff8a3c"/>
+      <path d="M214 262V132h84v130zM298 262V96h54v-24h70v190z" fill="#34c9be"/>
+      <path d="M-20 262v-62h84v62zM254 262v-54h70v54z" fill="#ff7db8"/>
+      <g fill="#17130f" stroke="none"><path d="M70 108h12v18H70zM92 108h12v18H92zM70 140h12v18H70zM92 140h12v18H92zM132 84h14v20h-14zM160 84h14v20h-14zM188 84h14v20h-14zM132 122h14v20h-14zM188 122h14v20h-14zM232 152h14v18h-14zM264 152h14v18h-14zM318 118h14v20h-14zM346 118h14v20h-14zM374 118h14v20h-14zM318 154h14v20h-14zM374 154h14v20h-14z"/><path d="M160 122h14v20h-14zM346 154h14v20h-14z" fill="#ffd91a"/></g>
+      <path d="M-20 262h440v140H-20z" fill="#fffaf0"/>
+      <path d="M-10 346h52M84 346h52M178 346h52M272 346h52M366 346h52" stroke-width="7"/>
+      <!-- thief -->
+      <g class="bob b1" transform="translate(286 268) scale(.84)">
+        <path d="M-14 50l-24 18M10 50l24 14" stroke-width="15"/><path d="M-14 50l-24 18M10 50l24 14" stroke="#4a4038" stroke-width="7"/>
+        <path d="M-66-6c-20 34 2 52 28 46 24-6 26-34 8-48l4-16-26-2z" fill="#c98b3e"/><path d="M-46 8v22M-54 14c4-6 18-4 14 4-4 6-16 2-14 10 4 6 14 4 16-2" fill="none" stroke-width="4"/>
+        <path d="M-24 6h46l6 46h-56z" fill="#fffaf0"/><path d="M-25 18h49M-27 34h53" stroke="#ff3127" stroke-width="9" stroke-linecap="butt"/><path d="M-24 6h46l6 46h-56z" fill="none"/>
+        <path d="M20 20l26-10" stroke-width="16"/><path d="M20 20l26-10" stroke="#ff3127" stroke-width="7"/>
+        <circle cx="4" cy="-24" r="35" fill="#f2b98a"/><path d="M-30-33a35 35 0 0 1 68 0z" fill="#ff3127"/><path d="M-33-33h72" stroke-width="12"/><path d="M-30-22h68v17h-68z" fill="#17130f"/>
+        <ellipse cx="-2" cy="-14" rx="8" ry="7" fill="#fff" stroke="none"/><ellipse cx="20" cy="-14" rx="8" ry="7" fill="#fff" stroke="none"/><circle cx="-6" cy="-14" r="3.5" stroke="none" fill="#17130f"/><circle cx="16" cy="-14" r="3.5" stroke="none" fill="#17130f"/><path d="M2 3q8-6 16 0" fill="none"/>
+      </g>
+      <!-- cops -->
+      <g class="bob b2" transform="translate(108 266) scale(.84)">
+        <path d="M-12 50l-24 12M12 50l24 12" stroke-width="15"/><path d="M-12 50l-24 12M12 50l24 12" stroke="#123a9e" stroke-width="7"/>
+        <path d="M-26 6h50l6 46h-60z" fill="#2160ff"/><path d="M4 18l4 7 8 1-6 6 2 8-8-4-8 4 2-8-6-6 8-1z" fill="#ffd91a" stroke-width="3"/>
+        <path d="M22 18l34-12" stroke-width="17"/><path d="M22 18l34-12" stroke="#2160ff" stroke-width="8"/>
+        <circle cx="2" cy="-24" r="35" fill="#b87345"/><path d="M-34-36q-2-34 36-34t38 34z" fill="#2160ff"/><path d="M-32-34h72q8 10-4 12h-68z" fill="#17130f"/><circle cx="6" cy="-52" r="8" fill="#ffd91a" stroke-width="3"/>
+        <circle cx="4" cy="-12" r="4.5" fill="#17130f" stroke="none"/><circle cx="24" cy="-12" r="4.5" fill="#17130f" stroke="none"/><path d="M2-1q12-9 24 0" fill="none" stroke-width="8"/>
+      </g>
+      <g class="bob b3" transform="translate(188 280) scale(.84)">
+        <path d="M-12 50l-24 12M12 50l24 12" stroke-width="15"/><path d="M-12 50l-24 12M12 50l24 12" stroke="#123a9e" stroke-width="7"/>
+        <circle cx="-32" cy="-12" r="13" fill="#5b2c17"/>
+        <path d="M-26 6h50l6 46h-60z" fill="#5aa2ff"/><path d="M4 18l4 7 8 1-6 6 2 8-8-4-8 4 2-8-6-6 8-1z" fill="#ffd91a" stroke-width="3"/>
+        <path d="M22 18l32-16" stroke-width="17"/><path d="M22 18l32-16" stroke="#5aa2ff" stroke-width="8"/>
+        <circle cx="2" cy="-24" r="35" fill="#f2c199"/><path d="M-34-36q-2-34 36-34t38 34z" fill="#5aa2ff"/><path d="M-32-34h72q8 10-4 12h-68z" fill="#17130f"/><circle cx="6" cy="-52" r="8" fill="#ffd91a" stroke-width="3"/>
+        <circle cx="4" cy="-12" r="4.5" fill="#17130f" stroke="none"/><circle cx="24" cy="-12" r="4.5" fill="#17130f" stroke="none"/><path d="M6 1q9 7 18-1" fill="none"/>
+      </g>
+    </g>
+  </svg>
+  <nav style="background:var(--ink);padding:18px 18px calc(18px + env(safe-area-inset-bottom));display:grid;gap:14px;grid-template-columns:1fr 1.25fr 60px" id="menu">
+    <button id="go" style="grid-column:1/-1;min-height:70px;font-size:30px;background:var(--sun);border-color:var(--paper);box-shadow:0 5px 0 #8a7300">Play</button>
+    <button id="toMap">Cases</button>
+    <button id="toNight" class="locked"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><rect x="5" y="11" width="14" height="9" rx="2" fill="currentColor"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>Night shift</span><small>Opens after case 10</small></button>
+    <button id="toSet" aria-label="Settings" style="padding:0"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" style="vertical-align:middle"><path d="M4 7h8M18 7h2M4 17h2M12 17h8"/><circle cx="15" cy="7" r="3"/><circle cx="9" cy="17" r="3"/></svg></button>
+  </nav>
+</section>
 
-            <div class="instructions">
-                <h2>How to Play</h2>
-                <p>You are the blue player. Your objective is to trap the red player in the maze.</p>
-                <p>Use the arrow keys to move the blue player. Use the space bar to switch between the blue players.</p>
-                <p>You move continuously in any direction until there is a wall or you hit another player. The red player can move any number of steps in any direction</p>
-            </div>
-        </section>
-    </main>
-</div>
+<style>
+body:not([data-screen=home])>section:first-of-type,body:not([data-screen=map])>#map,body:not([data-screen=play])>#play{display:none}
+@keyframes bob{50%{translate:0 -9px;rotate:-1.5deg}}
+#menu button{padding:0 6px}
+#menu .locked{background:#cdc4b4;line-height:1.1}
+#toNight span{white-space:nowrap;font-size:min(18px,4.6vw);display:flex;align-items:center;justify-content:center;gap:5px}#toNight svg{width:20px;height:20px;flex:none}#toNight small{font:700 12px/1.2 Rubik,sans-serif;display:block;margin-top:2px}
+.bob{animation:bob .42s ease-in-out infinite}.b2{animation-delay:-.1s}.b3{animation-delay:-.26s}
+.bar{display:flex;align-items:center;gap:12px;padding:calc(env(safe-area-inset-top) + 12px) 16px 10px}
+.bar>button{width:52px;padding:0;flex:none}
+.bar svg,.tools svg{width:26px;height:26px;vertical-align:middle;fill:none;stroke:currentColor;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+.bar h2{font-size:clamp(20px,6.2vw,26px);line-height:1.05}.bar p{margin:2px 0 0;font-size:14px;font-weight:700}
+#districts{flex:1;overflow-y:auto;overscroll-behavior:contain;padding:0 0 calc(30px + env(safe-area-inset-bottom));-webkit-overflow-scrolling:touch}
+.dist{border-top:4px solid var(--ink);padding:18px 16px 26px;background:var(--c);color:var(--t)}
+.dist h3{font-size:30px;line-height:1}.dist p{margin:5px 0 16px;font-size:15px}
+.route{display:grid;grid-template-columns:repeat(5,1fr);gap:16px 10px}
+.route button{aspect-ratio:1;width:100%;min-height:0;padding:0;font-size:22px;color:var(--ink);display:grid;place-content:center;justify-items:center;line-height:1}
+.route button i{display:flex;gap:1px;height:12px;margin-top:3px}
+.route button svg{width:12px;height:12px}
+.route .boss{background:var(--thief);color:#fff}
+.route .now{background:var(--sun);color:var(--ink);animation:now 1s ease-in-out infinite}
+@keyframes now{50%{scale:1.08}}
+.route .shut{background:color-mix(in srgb,var(--c) 80%,var(--ink));box-shadow:none;color:var(--ink);opacity:.75}
+.route .shut svg{width:22px;height:22px}
+</style>
+<section id="map">
+  <div class="bar"><button id="mapBack" aria-label="Back to start"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><div><h2 id="rank"></h2><p id="rankSub"></p></div></div>
+  <div id="districts"></div>
+</section>
+
+<style>
+#play{touch-action:none;color:var(--on)}
+#play button{color:var(--ink)}
+#count{margin-left:auto;flex:none;white-space:nowrap;text-align:center;background:var(--ink);color:#fff;border-radius:16px;padding:5px 14px 6px;line-height:1;min-width:84px}
+#count b{font-size:34px;display:block}#count span{font-size:13px}
+#count.low{background:var(--thief);animation:beat .6s ease-in-out infinite}
+@keyframes beat{30%{scale:1.1}}
+#pips{display:flex;gap:4px;padding:0 16px;height:26px;align-items:center}
+#pips i{flex:1;height:14px;border:2.5px solid var(--ink);border-radius:6px;background:var(--paper);position:relative;transition:background .25s,opacity .25s}
+#pips i.used{background:var(--ink);opacity:.35}
+#pips i svg{position:absolute;right:-13px;top:-7px;width:23px;height:23px;z-index:1}
+#stage{flex:1;min-height:0;position:relative}
+#cv{position:absolute;left:0;top:-170px;width:100%;height:calc(100% + 340px)}
+#play>:not(#stage,#siren){position:relative;z-index:1}#say{z-index:2}
+#say{position:absolute;left:0;right:0;top:4px;margin:auto;width:fit-content;max-width:92%;background:var(--ink);color:#fff;font:19px/1.2 "Lilita One",sans-serif;padding:8px 16px;border-radius:12px;opacity:0;transform:translateY(-10px);transition:.22s;pointer-events:none;text-align:center}
+#say.on{opacity:1;transform:none}#say.hot{background:var(--thief)}
+#coach{text-wrap:balance;min-height:46px;padding:2px 20px;text-align:center;font-weight:700;font-size:16px;line-height:1.3;display:grid;place-items:center}
+.tools{display:grid;grid-template-columns:1fr 1fr 62px 62px;gap:10px;padding:6px 14px calc(18px + env(safe-area-inset-bottom))}
+.tools button{padding:0;height:66px;position:relative}
+.pick{display:flex;align-items:center;justify-content:center;gap:2px}
+.pick canvas{width:58px;height:58px;margin-top:4px}
+.pick.on{background:var(--sun)}
+.pick:not(.on) canvas{opacity:.75}
+.tools em{position:absolute;right:-7px;top:-9px;background:var(--ink);color:#fff;border-radius:99px;min-width:25px;height:25px;font:700 14px/25px Rubik,sans-serif}
+.tools button:disabled{opacity:.45}
+#siren{position:absolute;inset:0;pointer-events:none;opacity:0}
+#siren.on{animation:siren .5s steps(1) 5}
+@keyframes siren{0%{opacity:.6;box-shadow:inset 90px 0 80px -40px var(--cop)}50%{opacity:.6;box-shadow:inset -90px 0 80px -40px var(--thief)}}
+</style>
+<section id="play">
+  <div class="bar"><button id="pause" aria-label="Pause"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button><div><h2 id="ttl"></h2><p id="sub"></p></div><div id="count" aria-live="polite"><b>0</b><span>moves left</span></div></div>
+  <div id="pips" aria-hidden="true"></div>
+  <div id="stage"><canvas id="cv" role="img" aria-label="City map with two cops and a thief. Use arrow keys to move, space to switch cops."></canvas><div id="say" role="status"></div></div>
+  <div id="coach"></div>
+  <div class="tools">
+    <button class="pick" id="pick0" aria-label="Use cop one"><canvas width="174" height="174"></canvas></button>
+    <button class="pick" id="pick1" aria-label="Use cop two"><canvas width="174" height="174"></canvas></button>
+    <button id="undo" aria-label="Undo last move"><svg viewBox="0 0 24 24"><path d="M8 4L3 9l5 5M3 9h11a6 6 0 0 1 0 12h-3"/></svg><em>2</em></button>
+    <button id="tip" aria-label="Get a tip"><svg viewBox="0 0 24 24"><path d="M9 18h6M10 21.5h4M12 2.5a7 7 0 0 0-4 12.6V16h8v-.9a7 7 0 0 0-4-12.6z"/></svg><em>1</em></button>
+  </div>
+  <div id="siren"></div>
+</section>
+
+<style>
+#veil{position:fixed;inset:0;background:#17130fb3;display:grid;align-items:end;justify-items:center;opacity:0;pointer-events:none;transition:opacity .2s;z-index:5}
+#veil.on{opacity:1;pointer-events:auto}
+#card{width:100%;max-width:520px;max-height:92dvh;overflow-y:auto;background:var(--paper);color:var(--ink);border:4px solid var(--ink);border-bottom:0;border-radius:28px 28px 0 0;padding:22px 20px calc(24px + env(safe-area-inset-bottom));display:grid;gap:14px;text-align:center;transform:translateY(100%);transition:transform .32s cubic-bezier(.2,1.2,.4,1)}
+#veil.on #card{transform:none}
+#card h2{font-size:38px;line-height:1}#card p{margin:0;font-size:17px;text-wrap:balance}
+#card canvas{width:170px;height:150px;margin:-4px auto -6px}
+#card canvas.wide{width:100%;max-width:400px;height:auto;aspect-ratio:990/540;margin:0 auto}
+#card .tag{justify-self:center;background:var(--ink);color:#fff;border-radius:99px;padding:4px 14px;font-weight:700;font-size:14px}
+.items{display:grid;gap:12px;text-align:left}.items>div{display:grid;grid-template-columns:56px 1fr;gap:12px;align-items:center}
+#card .items canvas{width:56px;height:56px;margin:0}#card .items p{font-size:15px}.items b{display:block;font-size:18px}
+#card .main{background:var(--sun);font-size:24px;min-height:64px}
+#card .two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+#card .stars{display:flex;justify-content:center;gap:8px}
+#card .stars svg{width:66px;height:66px}#card .stars svg:nth-child(2){margin-top:-12px}
+#card .stars .got{animation:stamp .4s cubic-bezier(.2,1.6,.4,1) backwards}
+@keyframes stamp{from{scale:2.6;opacity:0;rotate:-40deg}}
+#card label{display:flex;justify-content:space-between;align-items:center;font-weight:700;font-size:18px;min-height:52px;border-bottom:2px solid #17130f22;cursor:pointer}
+#card input{appearance:none;width:64px;height:36px;border:3px solid var(--ink);border-radius:99px;background:#d8d0c2;position:relative;margin:0;cursor:pointer}
+#card input::after{content:"";position:absolute;width:24px;height:24px;border-radius:50%;background:var(--ink);left:3px;top:3px;transition:.15s}
+#card input:checked{background:var(--sun)}#card input:checked::after{left:31px}
+#card input:focus-visible{outline:4px solid var(--cop);outline-offset:3px}
+@media(min-width:700px){#veil{align-items:center}#card{border-bottom:4px solid var(--ink);border-radius:28px}}
+@media(max-height:640px){#card canvas:not(.wide){height:110px;width:125px}#card h2{font-size:30px}#coach{text-wrap:balance;min-height:36px;font-size:15px}.tools button{height:56px}.pick canvas{width:48px;height:48px}}
+@media(orientation:landscape) and (max-height:520px){
+#card{padding:12px 20px;gap:8px}#card canvas.wide{max-width:225px}#card h2{font-size:26px}#card .main{min-height:52px}#card p{text-wrap:wrap}
+body>section{max-width:none}
+body[data-screen=play]>#play{display:grid;grid-template:auto auto 1fr/210px minmax(0,1fr) 180px}
+#play .bar{flex-wrap:wrap;padding-left:calc(16px + env(safe-area-inset-left))}#play .bar>div:nth-child(2){flex:1}#play #count{margin:0;flex:1 0 100%}
+#pips{gap:2px;padding-right:18px}#pips i svg{width:18px;height:18px;top:-4px;right:-10px}
+#coach{grid-column:1;grid-row:3;align-self:start}#stage{grid-column:2;grid-row:1/4}
+.tools{grid-column:3;grid-row:1/4;grid-template-columns:1fr 1fr;align-content:end}
+body[data-screen=home]>section:first-of-type{display:grid;grid-template:auto 1fr/1fr 1fr}
+body>section:first-of-type h1{font-size:17vh!important;padding-top:6vh!important}body>section:first-of-type p{grid-column:1;margin-top:14px!important}body>section:first-of-type svg[role]{grid-column:2;grid-row:1/3;height:100%}body>section:first-of-type nav{grid-column:1/-1}
+}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+<div id="veil"><div id="card" role="dialog" aria-modal="true" tabindex="-1"></div></div>
+
+<script src="js/engine.js"></script>
+<script src="js/levels.js"></script>
+<script src="js/art.js"></script>
+<script src="js/sound.js"></script>
+<script src="js/game.js"></script>
 </body>
 </html>

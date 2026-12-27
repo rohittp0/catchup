@@ -1,50 +1,48 @@
-# CatchUp: Strategic Maze Trapping Game
+# Catchup
 
-## Table of Contents
-- [Introduction](#introduction)
-- [Features](#features)
-- [How to Play](#how-to-play)
-- [Game Rules](#game-rules)
-- [Technical Details](#technical-details)
+A mobile-first cops and thief puzzle game. Swipe two cops through the city and corner the thief before your moves run out.
 
-## Introduction
+Play it at [rohittp.com/catchup](https://rohittp.com/catchup/).
 
-CatchUp is an engaging, browser-based maze game that challenges players' strategic thinking and spatial awareness. In this unique twist on traditional maze games, players control two blue pieces with the goal of trapping a red enemy piece within the confines of a procedurally generated maze.
+## Rules
 
-## Features
+- Swipe, and the chosen cop runs that way until a wall or another player stops them.
+- After each of your moves the thief runs in a straight line, as far as it likes.
+- Leave the thief with no way out and you win. An arrest on your last move counts.
 
-- **Dynamic Maze Generation**: Each game presents a new, procedurally generated maze, ensuring a fresh challenge every time.
-- **Dual Player Control**: Maneuver two player pieces strategically, switching between them to outmaneuver the enemy.
-- **Intelligent Enemy AI**: Face off against a smart opponent that calculates its moves to avoid entrapment.
-- **Adjustable Difficulty**: Customize your gaming experience with a sliding difficulty scale, affecting maze complexity and enemy behavior.
-- **Limited Moves**: Race against a move counter, adding an element of urgency to your strategic planning.
+| Added in | Trick |
+| --- | --- |
+| Donut Row | Cops can't run past a donut |
+| Harbour | The thief wins by reaching the getaway car |
+| Arrow Heights | Nobody can go against a one-way arrow |
+| Metro Central | Go in at one station, come out at the other |
 
-## How to Play
+Each item gets an animated intro the first time a player meets it, in any mode.
 
-1. Go to the [CatchUp Game](https://rohittp.com/catchup/) website.
-2. Use the arrow keys (↑, ↓, ←, →) to move the active player piece.
-3. Press the spacebar to switch control between your two pieces.
-4. Strategically position your pieces to cut off all escape routes for the enemy (red piece).
-5. Win by trapping the enemy with no valid moves left, before running out of moves yourself.
+There are 60 cases in six districts. **Night shift** opens after case 10: it is endless, gets harder with each arrest and eases off after an escape.
 
-## Game Rules
+On a keyboard: arrow keys or WASD to move, space to switch cops, Z to undo, H for a tip, Escape to pause.
 
-- Players control two blue pieces, while the AI controls one red piece.
-- All pieces can move any number of steps in a straight line until they hit a wall or another piece.
-- Players and the enemy take turns moving.
-- The game ends when either:
-    - The enemy has no valid moves left (Player wins)
-    - The player runs out of moves (Player loses)
-- The difficulty slider adjusts:
-    - Maze complexity
-    - Initial piece placement
-    - Number of moves allowed
+## Code
 
-## Technical Details
+Plain HTML, CSS and JavaScript with no build step. Serve the folder with any static server.
 
-- **Maze Generation**: Randomized Depth-First Search algorithm
-- **Enemy AI**: Implements a look-ahead algorithm to maximize survival chances
+| File | What it does |
+| --- | --- |
+| `js/engine.js` | Map generator, rules, solver and thief |
+| `js/levels.js` | The cases and Night shift maps, stored as seeds and settings |
+| `js/art.js` | Canvas drawing |
+| `js/sound.js` | Music and effects, made with Web Audio |
+| `js/game.js` | Screens, input, animation and saved progress |
 
----
+Each row in `levels.js` is `seed, width, height, loops, prunes, donuts, cars, one-ways, metro, best moves, moves allowed, thief skill %, practice-bot win %`. The win rates come from a simulated player, not from real ones.
 
-Enjoy playing CatchUp, and may the best strategist win!
+Progress is saved in the browser's local storage.
+
+## Tests
+
+```sh
+node tests/levels.test.js
+```
+
+This checks that every map can be won in its best move count against a thief that always finds its best escape.
