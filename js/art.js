@@ -122,6 +122,15 @@ const Art = (() => {
     g.save(); g.translate(x, y); g.scale(s, s); const shut = (t || 0) % 3 > 2.85 ? .15 : 1; g.scale(1, shut);
     eyes(g, { look }, -.1 / shut, .1); g.restore();
   }
+  // A parked getaway car in the dark: one headlight and one tail light, without lighting the street.
+  function carLights(g, x, y, s, a) {
+    g.save(); g.translate(x, y); g.scale(s, s);
+    for (const [px, c, r] of [[.39, '#ffd91a', .3], [-.42, '#ff3127', .2]]) {
+      const f = g.createRadialGradient(px, .02, 0, px, .02, r); f.addColorStop(0, c); f.addColorStop(1, c + '00');
+      g.globalAlpha = a * .5; disc(g, px, .02, r, f); g.globalAlpha = a; disc(g, px, .02, .06, c);
+    }
+    g.restore();
+  }
   // What a boss's superpower does, as a loop: caught, the trick, then away. kind is the district.
   function escape(g, s, t, hat, kind, look) {
     const k = t % 5.4, go = (a, b) => Math.max(0, Math.min(1, (k - a) / (b - a))), ease = e => e * e * (3 - 2 * e), A = -1.5, B = 1.95, y = .12 * s, mist = kind === 2 || kind === 4;
@@ -135,7 +144,7 @@ const Art = (() => {
     if (kind === 2) { const f = Math.sin(t * 2) * .02; car(g, 1.0 * s, (-.55 + f) * s, s * .8, t); }
     if (kind === 3) for (const px of [.1, 1.05]) { g.save(); g.translate(px * s, y); g.rotate(Math.PI * trick); arrow(g, 0, 0, s * .85, 3); g.restore(); }
     if (kind === 4) { const e = go(1.5, 1.9); metro(g, A * s, y + .02 * s, s * e); metro(g, B * s, y + .02 * s, s * e); if (e < 1) { metro(g, .1 * s, y, s * .85 * (1 - e)); metro(g, 1 * s, y, s * .85 * (1 - e)); } }
-    if (kind === 5) { g.save(); g.beginPath(); g.roundRect(-2.75 * s, -1 * s, 5.5 * s, 1.8 * s, .25 * s); g.clip(); g.globalAlpha = trick * .9; g.beginPath(); g.roundRect(-2.75 * s, -1 * s, 5.5 * s, 1.8 * s, .25 * s); g.arc(A * s, y, 1.12 * s, 0, TAU, true); g.fillStyle = '#0d0820'; g.save(); g.clip('evenodd'); g.fillRect(-3 * s, -1.2 * s, 6 * s, 2.2 * s); g.restore(); g.restore(); }
+    if (kind === 5) { g.save(); g.beginPath(); g.roundRect(-2.75 * s, -1 * s, 5.5 * s, 1.8 * s, .25 * s); g.clip(); g.globalAlpha = trick; g.beginPath(); g.roundRect(-2.75 * s, -1 * s, 5.5 * s, 1.8 * s, .25 * s); g.arc(A * s, y, 1.12 * s, 0, TAU, true); g.fillStyle = '#05030c'; g.save(); g.clip('evenodd'); g.fillRect(-3 * s, -1.2 * s, 6 * s, 2.2 * s); g.restore(); g.restore(); }
     if (mist && run) for (let i = 1; i < 9; i++) { const e = i / 9; if (e > run) break; disc(g, (A + (B - A) * e) * s, (.1 - Math.sin(e * Math.PI) * .5) * s, .06 * s, '#a98bff', .03 * s); }
     const eye = trick ? 1 : 0;
     cop(g, (A - .78) * s, y, s, 0, { look: [1, 0] }); cop(g, (A + .78) * s, y, s, 1, { look: [eye ? 1 : -1, 0] });
@@ -198,7 +207,7 @@ const Art = (() => {
       const a = ease(go(.5, 1.2)), off = go(.7, 1) - go(2.9, 3.2), b = ease(go(1.5, 2.3));
       street(0); const px = X(.9 * a), tx = X(4 - 1.2 * b);
       if (off <= .5) thief(g, tx, 0, s, 3, { t, look: [-1, 0] });
-      g.save(); g.beginPath(); g.roundRect(X(0) - s * .56, -s * .56, s * 5.12, s * 1.12, s * .2); g.rect(X(0) - s * .56, -s * .56, 0, 0); g.clip(); g.beginPath(); g.rect(-3 * s, -s, 6 * s, 2 * s); g.arc(px, 0, s * .95, 0, TAU, true); g.globalAlpha = off * .92; g.fillStyle = '#0d0820'; g.fill('evenodd'); g.restore();
+      g.save(); g.beginPath(); g.roundRect(X(0) - s * .56, -s * .56, s * 5.12, s * 1.12, s * .2); g.rect(X(0) - s * .56, -s * .56, 0, 0); g.clip(); g.beginPath(); g.rect(-3 * s, -s, 6 * s, 2 * s); g.arc(px, 0, s * .95, 0, TAU, true); g.globalAlpha = off; g.fillStyle = '#05030c'; g.fill('evenodd'); g.restore();
       cop(g, px, 0, s, 0, runner(a)); if (off > .5) peepers(g, tx, 0, s, [-1, 0], t); return;
     }
     street(top); street(low);
@@ -222,5 +231,5 @@ const Art = (() => {
       if (out > 0) cop(g, X(1 + 3 * b), low, s * out, 0, runner(b, { hop: b ? 0 : hop }));
     }
   }
-  return { demo, cop, thief, donut, arrow, metro, car, city, star, disc, blob, escape, peepers };
+  return { demo, cop, thief, donut, arrow, metro, car, city, star, disc, blob, escape, peepers, carLights };
 })();
