@@ -32,7 +32,7 @@ There are 60 cases in six districts. Every tenth is a boss, who gets away once a
 
 Losing in round two restarts round two, not the whole case.
 
-In the last district, Blackout, the power keeps failing. In the dark only the streets near the cops can be seen, plus the thief's eyes. The first move is always lit, purple bars show which moves will be dark, and a tip turns the lights on for one move. `BLACKOUT` in `js/levels.js` sets the pattern for each case.
+In the last district, Blackout, the power keeps failing. The dark is solid black: only the streets near the cops can be seen, plus the thief's eyes, a getaway car's lights and the places the chosen cop can run to. The red dots that show where the thief can run are hidden too. The first move is always lit, purple bars show which moves will be dark, and a tip turns the lights on for one move. The Midnight Duchess keeps the power off for all of round two, but a retry of it starts with the lights on. `BLACKOUT` in `js/levels.js` sets the pattern for each case.
 
 ## Difficulty
 

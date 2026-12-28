@@ -136,6 +136,7 @@ const BOSSES = [
   [5, 8, 3, { dark: true }]
 ];
 // Power cuts in cases 51 to 59: which moves are played in the dark (# dark, . lit, repeating after the first move, which is
-// always lit) and how many streets a cop's torch reaches. The last boss brings the longest dark and the weakest torch.
-const BLACKOUT = [['#..', 3.2], ['#.', 3], ['##.', 3], ['#', 3.2], ['#.', 2.8], ['#', 2.9], ['##.', 2.6], ['#', 2.6], ['##.', 2.4]];
+// always lit) and how many streets a cop's torch reaches. The dark hides the map completely, so the lights always come back for a
+// move before a player has to remember too much. Only the last boss keeps them off, with the weakest torch.
+const BLACKOUT = [['#..', 3.2], ['#.', 3], ['##.', 3], ['###.', 3.2], ['#.', 2.8], ['##.', 2.9], ['##.', 2.6], ['#.', 2.8], ['#.', 2.8]];
 const TORCH = 2.1;

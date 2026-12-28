@@ -11,7 +11,7 @@ const DISTRICTS = [
   { name: 'Arrow Heights', note: 'One-way streets bind everyone.', c: '#ff9340', t: '#17130f', roof: '#34a7ff', wall: '#1666b8', glass: '#fff3c4', street: '#fffaf0', mark: '#efdcc6', boss: 'Quickstep Quill', power: 'Turned signs', how: 'break away and turn every one-way street around.', now: 'Every arrow has turned!' },
   { name: 'Metro Central', note: 'In at one station, out at the other.', c: '#a98bff', t: '#17130f', roof: '#ffd91a', wall: '#c79500', glass: '#fff', street: '#fffaf0', mark: '#ddd3f2', boss: 'Tunnel Tess', power: 'Secret tunnel', how: 'dive into a secret tunnel, and both metro stations move.', now: 'The stations have moved!' },
   { name: 'Blackout', note: 'Everything at once, and the sharpest thieves.', c: '#2b2350', t: '#fffaf0', roof: '#ff4f8b', wall: '#9c1f55', glass: '#ffd91a', street: '#cfc6e8', mark: '#a99fcc', boss: 'The Midnight Duchess', power: 'Lights out', how: 'cut the power and run. You’ll only see the streets near your cops, and a pair of eyes.', now: 'Follow the eyes!',
-    title: 'Blackout', text: 'The power keeps failing. In the dark you only see the streets near your cops, and the thief’s eyes. Learn the map while the lights are on.', art: Object.assign((g, s, t) => Art.demo('dark', g, s, t), { wide: true, slim: true }) }
+    title: 'Blackout', text: 'The power keeps failing. In the dark you only see the streets near your cops, the thief’s eyes and a getaway car’s lights. Learn the map while the lights are on.', art: Object.assign((g, s, t) => Art.demo('dark', g, s, t), { wide: true, slim: true }) }
 ];
 // Everything that can turn up on a map. Each is introduced the first time a player meets it, in any mode.
 const ITEMS = {
@@ -202,7 +202,7 @@ function begin(row, o) {
   };
   const trick = o.boss ? BOSSES[o.d][3] : null;
   if (trick) G.L2 = E.twist(L, trick);
-  if (o.resume) { enterRound2(o.resume, true); G.dark = trick.dark ? 1 : 0; }
+  if (o.resume) enterRound2(o.resume, true);
   G.cuts = o.mode === 'case' && !o.boss && o.n >= 50 ? BLACKOUT[o.n - 50] : null; G.torch = G.cuts ? G.cuts[1] : TORCH;
   G.look1 = [0, 1].map(i => ({ x: cx(G.cops[i]), y: cy(G.cops[i]), dx: 0 })); G.lookT = { x: cx(G.thief), y: cy(G.thief), dx: 0 };
   cam.z = 1; cam.x = cam.y = cam.shake = 0; bits.length = 0;
@@ -255,7 +255,8 @@ async function slip(me) {
   // Everything the superpower touched gets a puff and a ring, so the new map is easy to read.
   G.changed = [...(trick.open || []), ...(trick.stop || []), ...(trick.metro || []), ...(trick.flip ? [...was.way.keys()].filter(p => was.way[p] >= 0) : [])]; G.changedAt = performance.now();
   Sound.play('poof'); G.changed.forEach(p => puff(cx(p), cy(p), 8)); if (mist) smoke(x0, y0);
-  if (G.changed.length || trick.dark) { say(D.now, true); await tween(mist ? 260 : 900, k => { if (mist) v.size = 1 - k; if (trick.dark) G.dark = k; }); }
+  if (trick.dark) { G.fled = G.toldDark = true; power(); }
+  if (G.changed.length || trick.dark) { say(D.now, true); await tween(mist ? 260 : 900, k => { if (mist) v.size = 1 - k; }); }
   else await tween(260, k => { v.size = 1 - k; });
   if (gone()) return;
   const from = G.look1.map(c => ({ ...c })); if (!mist) Sound.play('dash', 6);
@@ -265,14 +266,16 @@ async function slip(me) {
   G.taunt = true; G.changedAt = performance.now(); $('sub').textContent = powerLine(D, true); $('pips').dataset.id = ''; hud();
   say(D.now, true);
   await new Promise(r => setTimeout(r, 1000)); if (gone()) return;
-  G.taunt = false; G.trail = null; G.over = G.busy = false; Sound.music(true); mood(); hud();
+  G.taunt = false; G.trail = null; G.over = G.busy = G.fled = false; Sound.music(true); mood(); hud();
   say(`${back ? 'Cops knocked back!' : 'Catch them again:'} ${G.left} moves`, true, 2600); Sound.play('warn');
 }
 
-// Is this move played in the dark? The first move and the one after a tip are always lit.
-const unlit = used => !!G.cuts && used > 0 && G.cuts[0][(used - 1) % G.cuts[0].length] === '#';
+// Is this move played in the dark? The first move and the one after a tip are always lit. The last boss cuts the power for all of
+// round two, though a retry of it starts with the lights on, for a look at the map.
+const cutByBoss = () => G.round === 2 && !!BOSSES[G.d][3].dark;
+const unlit = used => cutByBoss() ? used > 0 || G.whole : !!G.cuts && used > 0 && G.cuts[0][(used - 1) % G.cuts[0].length] === '#';
 function power() {
-  const off = unlit(G.budget - G.left) && !G.hint && !G.over;
+  const off = unlit(G.budget - G.left) && !G.hint && (!G.over || G.fled);
   if (off === !!G.off) return;
   G.off = off; Sound.play(off ? 'dark' : 'light'); if (off && !G.toldDark) { G.toldDark = true; say('Lights out!'); }
 }
@@ -491,12 +494,15 @@ addEventListener('keydown', e => {
 
 // ---------- drawing ----------
 const shade = document.createElement('canvas');
-function blackout(g, u) { // darkness with a pool of torchlight around each cop
-  const LAMP = G.torch;
-  const { w, h } = G.L, k = 24, m = .16; shade.width = (w + m * 2) * k; shade.height = (h + m * 2) * k;
-  const c = shade.getContext('2d'); c.fillStyle = '#0d0820'; c.beginPath(); c.roundRect(0, 0, shade.width, shade.height, k * .22); c.fill(); c.globalCompositeOperation = 'destination-out';
-  for (const o of G.look1) { const x = (o.x + m) * k, y = (o.y + m) * k, f = c.createRadialGradient(x, y, k * LAMP * .55, x, y, k * LAMP * 1.15); f.addColorStop(0, '#000'); f.addColorStop(1, '#0000'); c.fillStyle = f; c.fillRect(0, 0, shade.width, shade.height); }
-  g.globalAlpha = G.dark * .88; g.drawImage(shade, -m * u, -m * u, (w + m * 2) * u, (h + m * 2) * u); g.globalAlpha = 1;
+const LIP = .42; // roofs on the top row stick out of the map by this much, so the dark reaches past the edge
+function blackout(g, u) { // solid black, with a pool of torchlight around each cop: nothing of the map shows outside it
+  const LAMP = G.torch, { w, h } = G.L, k = 48; shade.width = (w + LIP * 2) * k; shade.height = (h + LIP * 2) * k;
+  const c = shade.getContext('2d'); c.fillStyle = G.look.c; c.fillRect(0, 0, shade.width, shade.height);
+  c.fillStyle = '#05030c'; c.beginPath(); c.roundRect((LIP - .19) * k, (LIP - .19) * k, (w + .38) * k, (h + .38) * k, k * .24); c.fill(); c.globalCompositeOperation = 'destination-out';
+  for (const o of G.look1) { const x = (o.x + LIP) * k, y = (o.y + LIP) * k, f = c.createRadialGradient(x, y, k * LAMP * .55, x, y, k * LAMP * 1.15); f.addColorStop(0, '#000'); f.addColorStop(1, '#0000'); c.fillStyle = f; c.fillRect(0, 0, shade.width, shade.height); }
+  g.globalAlpha = G.dark; g.drawImage(shade, -LIP * u, -LIP * u, (w + LIP * 2) * u, (h + LIP * 2) * u); g.globalAlpha = 1;
+  // A getaway car keeps its lights on, so that nobody loses to a car they could not see.
+  if (!G.gone) G.L.exit.forEach((on, p) => { if (on) Art.carLights(g, cx(p) * u, cy(p) * u, u * .98, G.dark); });
 }
 let prev = 0;
 function frame(ms) {
@@ -520,8 +526,7 @@ function frame(ms) {
   }
   const glow = (ms - G.changedAt) / 1000; // what a superpower just changed
   if (glow >= 0 && glow < 4) for (const p of G.changed) { g.beginPath(); g.arc(cx(p) * u, cy(p) * u, u * (.5 + (calm ? 0 : .06 * Math.sin(glow * 8))), 0, 7); g.lineWidth = u * .1; g.strokeStyle = INK; g.stroke(); g.lineWidth = u * .06; g.strokeStyle = '#ffd91a'; g.stroke(); }
-  if (G.cuts) G.dark = Math.max(0, Math.min(1, (G.dark || 0) + (G.off ? 1 : -1) * dt * 3.2));
-  else if (G.dark && (G.cuffed || G.cheer)) G.dark = Math.max(0, G.dark - dt * 3); // the lights come back with the arrest
+  G.dark = Math.max(0, Math.min(1, (G.dark || 0) + (G.off && !G.cuffed ? 1 : -1) * dt * 3.2)); // the lights come back with the arrest
   if (G.dark) blackout(g, u);
   // where the chosen cop would end up
   if (live) for (let d = 0; d < 4; d++) {

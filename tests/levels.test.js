@@ -95,6 +95,7 @@ for (let d = 0; d < 6; d++) {
 // Every Blackout case before the boss has a power cut that falls within its moves.
 BLACKOUT.forEach(([cuts, torch], i) => {
   check(/^[#.]+$/.test(cuts) && cuts.slice(0, CASES[50 + i][9] - 1).includes('#'), `case ${51 + i}: the lights never go out`);
+  check(/\./.test(cuts) && !/####/.test(cuts), `case ${51 + i}: more than three dark moves in a row is too much to remember`);
   check(torch >= 2, `case ${51 + i}: the torch is too weak to see the next street`);
 });
 check(BLACKOUT.length === 9, 'every Blackout case before the boss needs its power cuts');
